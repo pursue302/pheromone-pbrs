@@ -1,0 +1,350 @@
+Pheromone-Inspired PBRS: Replication, Repair, and Hypothesis Testing
+
+  The learning-loop repair improved performance. Exploratory comparisons favor the new shaping method over raw pheromone, while the additional benefit of mixing remains unresolved.  This report audits the released implementation, isolates a repair, compares results with the paper, tests the new method independently, and situates it in prior work. All performance metrics use the original environment reward.
+
+ This study added 3,660 training runs and 154,694,199 real training interactions and reused a 100-seed author-code control. Independent confirmation used 80 MountainCar seeds and 30 seeds for each of three grid tasks. The eight screening seeds and the confirmation seeds were disjoint.
+
+ 1. Background and research question
+
+ How can trajectory experience provide a shaping potential that improves original return under a finite training budget? The 2019 work used trajectory quality to update pheromone for action heuristics or reward shaping. In its Table 7, static shaping found the best training trajectory earlier. Under our replication conditions, the released implementation sometimes succeeded during training, while its frozen policies usually failed.
+
+ The audit concerns the reproducibility of the released implementation and the stability of its final policies. The original paper reports the best trajectory during training. We also evaluate the final policy separately.
+
+ 2. Confirmed and unresolved issues in the released implementation
+
+  Cross-episode eligibility traces are the primary experimentally isolated issue.  The TrueOnline branch resets episode variables such as the old Q value while carrying eligibility traces forward. The Replacing branch clears them at each episode. A carried-over trace assigns some of the new episode TD error to states from the previous episode. We ran the author’s complete learn() and added only trace.fill(0) before each call, keeping actions, rewards, exploration, and update formulas fixed.
+
+     Implementation  Seeds  Final original return ↑  Final success ↑  ABS ↓  AIBS ↓
+    Released SARSA  100  -885.86  13.8%  101.87  86.99
+  Original learn() with trace reset only  100  -136.91  99.8%  99.12  119.61
+  Standard Dutch trace with reset  100  -138.46  99.7%  99.79  114.00
+  Original PA with static field fully frozen  100  -758.72  28.6%  103.04  90.95
+  Static PA with boundary repair and trace reset  100  -150.04  99.3%  108.00  113.55
+  Static PA with boundary repair and standard traces  100  -139.82  99.9%  100.33  115.30
+
+ The trace reset improved paired original return by  +748.95 [+700.61, +793.28] . The six repair tests use a common Holm correction (p=0.000300). Of 100 seeds, 99 improved and 1 declined. The original code with the reset and our reset implementation agreed on training lengths, returns, and metrics across all 100 runs. The largest final weight error was 1.20×10⁻¹². See direct_reset_equivalence.json.
+
+  The second difference is the order of Dutch trace updates.  The standard algorithm decays the old trace before adding the new contribution. The public code adds the contribution before decay and uses the standard γλ factor. We implemented the standard order and checked it against an independent dense-vector calculation. Relative to the reset alone, the mean return difference was -1.55 [-9.22, +5.69] (adjusted p=1.000). The data give no evidence that this second change improved final performance.
+
+ For static PA, we also corrected the initial potential, zeroed the terminal potential, and fixed the local-update switch for a full freeze. The individual controls are in author_direct_comparison_20261120 in the archive, and some of their intervals span zero. The combined repair improved static PA substantially, with each boundary change’s contribution still unresolved.
+
+ The failure to reproduce the reported static speedup has additional unresolved causes. The original static pheromone file is absent from the public repository, and the paper and script differ on the goal position, reward, and shaping formula. We regenerated the prior and tested several mature priors, matched tile coding, and paper-text and formula variants. These controls did not recover the reported speedup or identify each discrepancy’s contribution.
+
+
+  The left panel shows the 10-episode rolling mean of training return. The right panel shows the final frozen policy’s original return, with approximate 95% intervals across seeds.
+
+ The policy can produce occasional successes while Q is being updated. Independent evaluation of the frozen policies showed that most runs of the released implementation still failed.
+
+ 3. Replication and comparison with the paper
+
+ In the author’s analysis script, ABS averages each run’s shortest recorded training trajectory. SARSA and PA record actual steps minus one. AIBS averages the zero-based index of the first episode to set that record. Lower is better for both metrics. AIBS tracks each run’s own best trajectory, so a later improvement can increase AIBS even if it finds a shorter route.
+
+     Source and method  ABS ↓  AIBS ↓  Final frozen policy original return ↑
+    Paper SARSA  103.2  96.8  Unreported
+  Paper dynamic RS  102.2  89.0  Unreported
+  Paper static RS  101.4  75.0  Unreported
+  Released SARSA in our replication  101.87  86.99  -885.86
+  Released static PA in our replication  103.04  90.95  -758.72
+  Standard SARSA with our repairs  99.79  114.0  -138.46
+  Static PBRS with our repairs  100.33  115.3  -139.82
+
+ Repaired static PA achieved ABS=100.33, compared with the paper’s static mean of 101.4, and improved final return in our replication. Its AIBS was 115.3 versus the paper’s 75. The paper gives no directly comparable final greedy return. Repaired plain SARSA achieved ABS=99.79, so the data do not isolate a pheromone benefit for ABS.
+
+ This is a descriptive comparison across different conditions. The paper’s uncertainty reporting differs from the public plotting script, and its per-seed data were unavailable. We report no cross-study p-value or hardware-dependent timing comparison. Our static ABS of 100.33 corresponds to 101.33 physical steps. The original table’s indexing cannot be rechecked, so the apparent difference of about one step offers limited evidence.
+
+ These runs used historical Gym with 200 full student episodes capped at 1,000 steps each. A fixed independent HA teacher supplied the static prior at a cost of 1,000 episodes and 111,259 interactions. This comparison conditions on the learned prior and reports its cost separately from the later total-budget experiments.
+
+ 4. Return calibration and local mixing
+
+  Hypothesis.  Pheromone concentration reflects both visitation and trajectory quality. Using concentration directly or allowing online memory to replace early experience can give unstable guidance. We normalize return-weighted trajectory memory into a state-value signal, retain an early static memory, and weight the dynamic component according to the number of new trajectories observed at each state.
+
+ For a successful trajectory k with original rewards r and length T_k:
+G_t = r_t + γr_(t+1) + …, q_k = 1/T_k
+Count each state bin once per trajectory, using G_t at the last visit.
+W(s) ← .99 W(s) + q_k
+M(s) ← .99 M(s) + q_k G_t
+V_ant(s) = M(s)/W(s), with a default of −200 if there are no successful samples.
+Φ_static(s) = .1 V_offline(s)
+Φ_online(s) = .1 V_online(s)
+β(s) = .5 n_new(s)/(n_new(s)+5)
+Φ(s) = (1−β(s)) Φ_static(s) + β(s) Φ_online(s)
+F_t = γ Φ(s_(t+1)) − Φ(s_t), r_shaped = r_original + F_t
+
+ The first 25% of the interaction budget uses unshaped training through the end of a full episode. All methods share this prefix and keep their learned Q values. Early memory is then frozen, and online memory receives new successful trajectories. Repeated reinforcement of a historical best trajectory supplies no new evidence. The potential is published every ten complete episodes and held fixed within each episode, with zero terminal potential. MountainCar uses a 30×30 state grid. Grid tasks use their actual cells. The method uses neither shortest-path labels nor evaluation trajectories.
+
+ β(s) is a heuristic local gate based on the amount of evidence. Trajectory weighting, evaporation, Monte Carlo returns, PBRS, and static-dynamic mixing have precedents. The contribution is the specific combination, diagnosis, and evaluation of these components.
+
+ The estimate is conditional on successful trajectories, uses quality weights, and takes the last visit. It is a heuristic for state value. The default −200, scale .1, maximum mixing weight .5, and count constant 5 were fixed before screening. Their systematic sensitivity remains open. Returns are computed after the actual trajectory ends using rewards already observed.
+
+ We also tested a version that clips each potential update to magnitude 1. Its screened MountainCar return was −272.01, versus −164.15 without clipping. The screening set therefore selected the unclipped method before independent confirmation. All variants and negative results are preserved.
+
+ The method combines ant-inspired trajectory-quality weighting with PBRS. Old information influences later trajectories indirectly through shaped Q values. The method uses only actual trajectories and adds no ACO term to action selection. Raw-pheromone controls still call the author’s global update and use the original local update formula.
+
+ For a fixed published state potential, a full episode satisfies ΣγᵗF_t=−Φ(s₀). The code checks the identity every episode. Updating the potential between episodes aims to improve learning under a finite budget. The identity does not establish convergence or acceleration for SARSA with linear approximation and a fixed learning rate.
+
+ 5. Matched tasks, methods, budgets, and results
+
+     Task  Main challenge  Training interactions per method  Episode limit  Independent confirmation seeds
+    MountainCar  Continuous position and velocity. The car first moves away from the goal to build momentum.  60000  1000  80
+  U-detour  The route initially leads away from the goal and goes around a barrier.  30000  200  30
+  Four rooms  Walls and narrow doors test whether local experience generalizes.  30000  200  30
+  Slippery four rooms  The four-room layout with action slip probability .15.  30000  200  30
+
+ All shaping comparisons use the same repaired True Online SARSA, action-specific tile coding from the author, learning rate, and exploration rate ε=.025. MountainCar uses γ=1, grids γ=.99, and all use λ=.9. Offline memory collection counts toward the total budget. The warm-up trajectory hashes agree across methods for each seed. Evaluation provides no training updates and uses the same budget across methods. The outcomes describe performance at a fixed training budget.
+
+ Final confirmation evaluates the frozen greedy policy on 20 fixed MountainCar starting positions, 20 episodes in the slippery task, and one fixed start per deterministic grid. We average evaluation episodes for each training seed and then average across seeds. Higher returns are better. Each step carries a penalty, and full timeouts yield −1000 on MountainCar or −200 on grids.
+
+ MountainCar — final original return and learning curves
+
+     Method  Seeds  Final mean ↑  SD across seeds  Success ↑  Learning curve AUC ↑  Original discounted return ↑
+    Unshaped SARSA  80  -240.13  216.30  90.3%  -282.85  -240.13
+  Static raw pheromone  80  -272.10  273.13  86.4%  -291.35  -272.10
+  Dynamic raw pheromone  80  -244.58  187.63  91.0%  -287.21  -244.58
+  Fixed 50/50 mix of raw pheromone  80  -230.35  205.08  91.7%  -289.36  -230.35
+  Static return-calibrated potential  80  -247.71  227.42  89.9%  -280.02  -247.71
+  Dynamic return-calibrated potential  80  -303.62  280.89  83.5%  -288.33  -303.62
+  Fixed 50/50 mix of calibrated potentials  80  -251.24  231.70  89.9%  -280.78  -251.24
+  Return-Gate with clipping  80  -237.77  206.50  90.2%  -275.39  -237.77
+  Return-Gate without clipping (proposed method)  80  -202.74  166.86  95.1%  -291.20  -202.74
+  Monte Carlo control without trajectory-quality weights  80  -270.21  232.47  87.9%  -282.58  -270.21
+  Velocity potential  80  -214.00  178.02  93.3%  -280.67  -214.00
+  Velocity potential + 1 (custom control)  80  -238.05  219.25  91.2%  -285.62  -238.05
+  Dynamic calibrated potential with all early experience  80  -208.01  162.50  93.8%  -286.70  -208.01
+  Dynamic Monte Carlo with all early experience  80  -224.45  206.81  91.8%  -288.11  -224.45
+  Dynamic calibrated potential with all experience and no clipping  80  -209.75  196.36  92.8%  -276.18  -209.75
+  Dynamic Monte Carlo with all experience and no clipping  80  -195.59  134.86  95.8%  -285.38  -195.59
+  Fixed 50/50 calibrated mix without clipping  80  -236.21  184.53  90.9%  -281.11  -236.21
+
+ Four rooms — final original return and learning curves
+
+     Method  Seeds  Final mean ↑  SD across seeds  Success ↑  Learning curve AUC ↑  Original discounted return ↑
+    Unshaped SARSA  30  -15.80  1.71  100.0%  -34.82  -14.67
+  Static raw pheromone  30  -47.23  69.50  83.3%  -63.03  -27.29
+  Dynamic raw pheromone  30  -77.60  88.04  66.7%  -62.51  -38.99
+  Fixed 50/50 mix of raw pheromone  30  -52.93  74.81  80.0%  -66.54  -29.31
+  Static return-calibrated potential  30  -15.60  1.19  100.0%  -33.83  -14.51
+  Dynamic return-calibrated potential  30  -15.67  1.32  100.0%  -33.74  -14.56
+  Fixed 50/50 mix of calibrated potentials  30  -15.67  1.21  100.0%  -32.80  -14.56
+  Return-Gate with clipping  30  -15.60  1.19  100.0%  -33.79  -14.51
+  Return-Gate without clipping (proposed method)  30  -15.67  1.21  100.0%  -33.79  -14.56
+  Monte Carlo control without trajectory-quality weights  30  -15.60  1.19  100.0%  -33.73  -14.51
+  Manhattan potential  30  -15.47  1.01  100.0%  -34.67  -14.39
+  Dynamic calibrated potential with all early experience  30  -21.90  33.66  96.7%  -34.35  -17.04
+  Dynamic Monte Carlo with all early experience  30  -21.83  33.67  96.7%  -33.32  -16.98
+  Dynamic calibrated potential with all experience and no clipping  30  -22.10  33.63  96.7%  -33.38  -17.21
+  Dynamic Monte Carlo with all experience and no clipping  30  -21.83  33.67  96.7%  -34.35  -16.98
+  Fixed 50/50 calibrated mix without clipping  30  -15.87  2.08  100.0%  -33.76  -14.72
+
+ Slippery four rooms — final original return and learning curves
+
+     Method  Seeds  Final mean ↑  SD across seeds  Success ↑  Learning curve AUC ↑  Original discounted return ↑
+    Unshaped SARSA  30  -22.86  13.24  99.8%  -39.48  -19.69
+  Static raw pheromone  30  -38.86  46.90  92.3%  -45.67  -26.61
+  Dynamic raw pheromone  30  -42.48  51.47  90.7%  -48.54  -28.20
+  Fixed 50/50 mix of raw pheromone  30  -42.47  52.48  91.0%  -45.71  -27.93
+  Static return-calibrated potential  30  -21.16  5.81  100.0%  -39.18  -18.93
+  Dynamic return-calibrated potential  30  -20.19  1.52  100.0%  -39.16  -18.29
+  Fixed 50/50 mix of calibrated potentials  30  -25.28  22.61  97.8%  -39.47  -20.57
+  Return-Gate with clipping  30  -20.32  2.91  100.0%  -39.12  -18.37
+  Return-Gate without clipping (proposed method)  30  -20.32  2.91  100.0%  -39.12  -18.37
+  Monte Carlo control without trajectory-quality weights  30  -20.75  3.23  99.8%  -39.21  -18.59
+  Manhattan potential  30  -23.96  20.46  98.7%  -39.42  -19.89
+  Dynamic calibrated potential with all early experience  30  -21.07  3.88  100.0%  -39.04  -18.94
+  Dynamic Monte Carlo with all early experience  30  -20.96  3.41  100.0%  -39.33  -18.87
+  Dynamic calibrated potential with all experience and no clipping  30  -20.59  2.99  100.0%  -38.98  -18.58
+  Dynamic Monte Carlo with all experience and no clipping  30  -21.26  4.90  100.0%  -39.13  -19.04
+  Fixed 50/50 calibrated mix without clipping  30  -20.20  2.32  100.0%  -39.24  -18.29
+
+ U-detour — final original return and learning curves
+
+     Method  Seeds  Final mean ↑  SD across seeds  Success ↑  Learning curve AUC ↑  Original discounted return ↑
+    Unshaped SARSA  30  -16.93  1.70  100.0%  -35.63  -15.64
+  Static raw pheromone  30  -55.67  73.44  80.0%  -65.51  -31.59
+  Dynamic raw pheromone  30  -43.73  62.40  86.7%  -62.62  -27.08
+  Fixed 50/50 mix of raw pheromone  30  -32.07  45.75  93.3%  -66.56  -22.79
+  Static return-calibrated potential  30  -23.23  33.44  96.7%  -35.20  -18.17
+  Dynamic return-calibrated potential  30  -17.33  1.83  100.0%  -35.52  -15.97
+  Fixed 50/50 mix of calibrated potentials  30  -17.27  2.15  100.0%  -34.60  -15.91
+  Return-Gate with clipping  30  -17.00  1.89  100.0%  -34.67  -15.69
+  Return-Gate without clipping (proposed method)  30  -17.00  1.89  100.0%  -34.67  -15.69
+  Monte Carlo control without trajectory-quality weights  30  -17.13  1.96  100.0%  -34.42  -15.80
+  Manhattan potential  30  -17.73  2.13  100.0%  -34.92  -16.31
+  Dynamic calibrated potential with all early experience  30  -17.13  2.03  100.0%  -34.66  -15.80
+  Dynamic Monte Carlo with all early experience  30  -17.13  1.89  100.0%  -34.69  -15.80
+  Dynamic calibrated potential with all experience and no clipping  30  -17.07  1.93  100.0%  -34.65  -15.75
+  Dynamic Monte Carlo with all experience and no clipping  30  -17.13  1.89  100.0%  -34.68  -15.80
+  Fixed 50/50 calibrated mix without clipping  30  -17.07  1.86  100.0%  -35.67  -15.75
+
+ AUC integrates the checkpoint original evaluation returns over training interactions and divides by the budget. Higher is better within a task. It describes the full learning curve. Reward scales and episode limits differ across tasks, so AUC is reported for each task. The offline archive retains complete curves, individual run records, and models.
+
+
+ Primary comparisons against the components
+
+ The table reports paired mean differences (candidate minus control) with 95% bootstrap intervals. Paired sign-flip tests cover five controls in each of four tasks, with Holm correction across all 20 comparisons. Positive differences favor the proposed method. Statistical decisions use the adjusted p-values.
+
+     Task  Control  Paired original return difference [95% interval]  Holm p  Result
+    MountainCar  Static return-calibrated potential  +44.96 [-13.52, +104.75]  1.0000  No difference detected
+  MountainCar  Dynamic return-calibrated potential  +100.88 [+30.42, +173.92]  0.1240  No difference detected
+  MountainCar  Fixed 50/50 mix of calibrated potentials  +48.50 [-5.83, +105.94]  1.0000  No difference detected
+  MountainCar  Unshaped SARSA  +37.38 [-18.64, +95.73]  1.0000  No difference detected
+  MountainCar  Monte Carlo control without trajectory-quality weights  +67.46 [+5.17, +133.15]  0.7885  No difference detected
+  Four rooms  Static return-calibrated potential  -0.07 [-0.20, +0.00]  1.0000  No difference detected
+  Four rooms  Dynamic return-calibrated potential  +0.00 [-0.27, +0.27]  1.0000  No difference detected
+  Four rooms  Fixed 50/50 mix of calibrated potentials  +0.00 [-0.27, +0.27]  1.0000  No difference detected
+  Four rooms  Unshaped SARSA  +0.13 [-0.27, +0.67]  1.0000  No difference detected
+  Four rooms  Monte Carlo control without trajectory-quality weights  -0.07 [-0.33, +0.13]  1.0000  No difference detected
+  Slippery four rooms  Static return-calibrated potential  +0.84 [-0.99, +3.46]  1.0000  No difference detected
+  Slippery four rooms  Dynamic return-calibrated potential  -0.13 [-1.25, +0.66]  1.0000  No difference detected
+  Slippery four rooms  Fixed 50/50 mix of calibrated potentials  +4.96 [-0.64, +14.27]  1.0000  No difference detected
+  Slippery four rooms  Unshaped SARSA  +2.53 [-0.86, +8.10]  1.0000  No difference detected
+  Slippery four rooms  Monte Carlo control without trajectory-quality weights  +0.43 [-1.03, +1.99]  1.0000  No difference detected
+  U-detour  Static return-calibrated potential  +6.23 [+0.00, +18.50]  1.0000  No difference detected
+  U-detour  Dynamic return-calibrated potential  +0.33 [-0.07, +0.73]  1.0000  No difference detected
+  U-detour  Fixed 50/50 mix of calibrated potentials  +0.27 [-0.07, +0.67]  1.0000  No difference detected
+  U-detour  Unshaped SARSA  -0.07 [-0.40, +0.27]  1.0000  No difference detected
+  U-detour  Monte Carlo control without trajectory-quality weights  +0.13 [-0.33, +0.60]  1.0000  No difference detected
+
+ Of the 20 primary comparisons, 0 detected improvements and 0 detected declines. A comparison with no detectable difference leaves equivalence open. The results define the evidence against the static, dynamic, and SARSA controls.
+
+ Secondary comparisons for a simple raw-pheromone mix
+
+     Task  Control  Fixed 50/50 mix minus control [95% interval]  Eight-test Holm p  Result
+    MountainCar  Static raw pheromone  +41.74 [-35.99, +121.51]  1.0000  No difference detected
+  MountainCar  Dynamic raw pheromone  +14.23 [-46.54, +73.22]  1.0000  No difference detected
+  Four rooms  Static raw pheromone  -5.70 [-36.40, +25.00]  1.0000  No difference detected
+  Four rooms  Dynamic raw pheromone  +24.67 [-6.30, +55.97]  1.0000  No difference detected
+  Slippery four rooms  Static raw pheromone  -3.61 [-22.16, +14.38]  1.0000  No difference detected
+  Slippery four rooms  Dynamic raw pheromone  +0.01 [-22.99, +22.84]  1.0000  No difference detected
+  U-detour  Static raw pheromone  +23.60 [+5.30, +47.53]  0.7800  No difference detected
+  U-detour  Dynamic raw pheromone  +11.67 [-17.63, +41.63]  1.0000  No difference detected
+
+ These prespecified secondary tests form their own family. Their comparisons against static and dynamic raw pheromone complement the results for the main candidate and plain SARSA.
+
+ Exploratory comparisons against raw pheromone concentration
+
+ These eight explanatory comparisons were added after the primary results. They reuse the fixed confirmation cohort, with candidate parameters unchanged, and receive their own Holm correction. The prespecified primary family had zero detected improvements.
+
+     Task  Raw-pheromone control  Candidate minus control [95% interval]  Exploratory Holm p  Result
+    Four rooms  Static raw pheromone  +31.57 [+7.57, +56.10]  0.0007  Improvement detected
+  Four rooms  Dynamic raw pheromone  +61.93 [+31.57, +92.57]  0.0004  Improvement detected
+  MountainCar  Static raw pheromone  +69.35 [+1.22, +139.28]  0.1095  No difference detected
+  MountainCar  Dynamic raw pheromone  +41.84 [-12.88, +96.24]  0.1444  No difference detected
+  Slippery four rooms  Static raw pheromone  +18.54 [+3.59, +36.76]  0.0026  Improvement detected
+  Slippery four rooms  Dynamic raw pheromone  +22.16 [+6.21, +42.13]  0.0036  Improvement detected
+  U-detour  Static raw pheromone  +38.67 [+14.47, +63.60]  0.0004  Improvement detected
+  U-detour  Dynamic raw pheromone  +26.73 [+8.30, +50.67]  0.0004  Improvement detected
+
+ All six raw-concentration contrasts on the grid tasks favored the proposed method. Its final means were −17.00 on U-detour, −15.67 on four rooms, and −20.32 on slippery four rooms. Static raw pheromone scored −55.67, −47.23, and −38.86. Dynamic raw pheromone scored −43.73, −77.60, and −42.49. The three tasks show a benefit over the raw components. The calibrated static and dynamic methods also performed well, leaving the contribution of mixing unresolved.
+
+ On MountainCar, the candidate averaged −202.74, calibrated static −247.71, calibrated dynamic −303.62, fixed mixing −251.24, and plain SARSA −240.13. Velocity alone yielded −214.00. The difference from calibrated dynamic was +100.88, with an individual 95% interval of [30.42, 173.92] and 20-test adjusted p=.124. The interval against plain SARSA spanned zero. A separate exploratory family of 20 learning-curve AUC tests yielded no adjusted evidence of a speedup.
+
+ Stronger controls with matched history and update limits
+
+ The main dynamic potential uses only later trajectories while Q retains learning from the full run. Added controls retain all early trajectories in the dynamic estimate, retain all trajectories in an unweighted Monte Carlo estimate, and remove clipping from dynamic, Monte Carlo, and fixed mixing to match the proposed method. These post hoc controls keep the candidate and its settings fixed. Their 20 comparisons form one exploratory family.
+
+     Task  Stronger control  Candidate minus control [95% interval]  Exploratory 20-test Holm p  Result
+    Four rooms  Dynamic Monte Carlo with all early experience  +6.17 [-0.20, +18.63]  1.0000  No difference detected
+  Four rooms  Dynamic Monte Carlo with all experience and no clipping  +6.17 [-0.20, +18.63]  1.0000  No difference detected
+  Four rooms  Dynamic calibrated potential with all early experience  +6.23 [-0.07, +18.70]  1.0000  No difference detected
+  Four rooms  Dynamic calibrated potential with all experience and no clipping  +6.43 [+0.13, +18.90]  1.0000  No difference detected
+  Four rooms  Fixed 50/50 calibrated mix without clipping  +0.20 [-0.27, +0.87]  1.0000  No difference detected
+  MountainCar  Dynamic Monte Carlo with all early experience  +21.70 [-38.18, +82.04]  1.0000  No difference detected
+  MountainCar  Dynamic Monte Carlo with all experience and no clipping  -7.16 [-56.52, +40.10]  1.0000  No difference detected
+  MountainCar  Dynamic calibrated potential with all early experience  +5.27 [-44.75, +56.52]  1.0000  No difference detected
+  MountainCar  Dynamic calibrated potential with all experience and no clipping  +7.00 [-50.13, +66.09]  1.0000  No difference detected
+  MountainCar  Fixed 50/50 calibrated mix without clipping  +33.47 [-20.59, +87.07]  1.0000  No difference detected
+  Slippery four rooms  Dynamic Monte Carlo with all early experience  +0.64 [-0.73, +2.00]  1.0000  No difference detected
+  Slippery four rooms  Dynamic Monte Carlo with all experience and no clipping  +0.93 [-0.75, +3.00]  1.0000  No difference detected
+  Slippery four rooms  Dynamic calibrated potential with all early experience  +0.75 [-0.60, +2.18]  1.0000  No difference detected
+  Slippery four rooms  Dynamic calibrated potential with all experience and no clipping  +0.27 [-0.93, +1.51]  1.0000  No difference detected
+  Slippery four rooms  Fixed 50/50 calibrated mix without clipping  -0.12 [-1.22, +0.64]  1.0000  No difference detected
+  U-detour  Dynamic Monte Carlo with all early experience  +0.13 [-0.13, +0.40]  1.0000  No difference detected
+  U-detour  Dynamic Monte Carlo with all experience and no clipping  +0.13 [-0.13, +0.40]  1.0000  No difference detected
+  U-detour  Dynamic calibrated potential with all early experience  +0.13 [-0.13, +0.40]  1.0000  No difference detected
+  U-detour  Dynamic calibrated potential with all experience and no clipping  +0.07 [-0.20, +0.33]  1.0000  No difference detected
+  U-detour  Fixed 50/50 calibrated mix without clipping  +0.07 [-0.20, +0.33]  1.0000  No difference detected
+
+  Retaining early experience narrowed the MountainCar gap.  Dynamic calibration with all experience averaged −208.01, or −209.75 without clipping, near the candidate’s −202.74. Unweighted Monte Carlo with all experience and no clipping averaged −195.59. None of the 20 additional tests detected a candidate advantage. Most of the roughly 100-point difference from later-only dynamic memory disappeared when early experience was retained. That suggests a role for memory retention while leaving the causal contributions of individual components open.
+
+ The repaired learner with calibrated potentials improved on raw concentration in the grids. The results provide no consistent additional benefit of the proposed mix over calibrated components, plain Monte Carlo, or plain SARSA, and do not establish a need for quality weighting or local gating.
+
+ 6. What the code and controls tell us about each component
+
+ The trace reset has the strongest causal evidence. One change substantially and reproducibly improved plain SARSA, which uses no pheromone. Shaping effects are harder to isolate after standardizing the learner, suggesting that numerical issues may have obscured the earlier comparisons.
+
+ Local updates, global evaporation, and repeated best-trajectory deposition make raw concentration a different quantity from remaining original return. Normalization by accumulated weight and deduplication within each trajectory prevent a repeated visit from directly increasing the count. Predictive quality and policy performance still require evidence. The current policy influences online trajectories, so per-trajectory counts do not make the samples independent and identically distributed.
+
+ Mixing may alleviate a weak information source or dilute noise. Return calibration, state representation, local weighting, and publication timing all changed, so the combined result cannot identify every component’s contribution. Static, dynamic, fixed mixing, unweighted Monte Carlo, and clipping controls narrow the interpretation. These comparisons have yet to show an additional effect of the gate over fixed mixing.
+
+ Comparable or stronger unweighted Monte Carlo results would point to actual trajectories and normalization as influential factors. A fixed mix might help one task while yielding little benefit on another. Evidence must identify the contribution of ant-inspired quality weights independently of the Monte Carlo estimate.
+
+ TD already propagates value across many steps and can learn long-run returns in an MDP. This study tests information quality and update schedules under finite budgets.
+
+ 7. Related work and additional comparisons
+
+     Study  Reported result or theorem  Comparison or implication for this project
+    Bromuri 2019  Table 7 static ABS 101.4 and AIBS 75. Dynamic ABS 102.2 and AIBS 89.  Use the author code and regenerated priors, add repair controls, and evaluate the final policy independently.
+  Devlin & Kudenko 2012  In a single-agent maze, 100 runs of 1,000 episodes could reach the 41-step optimum. Their random dynamic potential learned more slowly.  Dynamic PBRS can preserve policy ordering. Learning speed depends on the chosen potential.
+  Grześ 2017  A finite episode’s terminal potential can affect goal preferences.  At γ=.99, recreating the example gives 990 and 109.9 with the wrong terminal boundary. Setting it to zero restores 0 and 100.
+  Wiewiora 2003  Fixed state PBRS and suitable Q initialization are equivalent under stated conditions.  A 5,000-step tabular check agrees in action choices, with maximum coordinate error 5.33e-15. Dynamic linear approximation is outside this check.
+  Müller & Kudenko 2025  MountainCar DQN uses 250,000 steps and ten runs with an exponential velocity potential. Reward shift b=1 performed best and b=0 next. The other settings and the unshaped control did not converge within the budget.  We tested linear velocity, velocity + 1, and Manhattan potentials with our common learner. This evaluates related heuristics under a different protocol.
+
+ The 2025 study uses a potential shift Φ_b=Φ+b/(γ−1), an exponential base of 32, γ=.99, and a 200-step cap. Our linear velocity + 1 control uses γ=1 and a 1,000-step cap. The two offsets have different definitions. These comparisons motivate tests of heuristics and reward scale under matched conditions. The 2012 multi-agent findings differ from its single-agent results, which apply to the studied maze.
+
+ Preserving the original objective is a foundation for PBRS. Constructing, normalizing, and updating a useful potential under finite training still requires experimental evidence. The project contributes a reproducible source diagnosis and tests a specific mechanism. Claims about outperforming individual calibrated methods depend on the independent confirmation.
+
+ 8. Findings for the project report
+
+ We began with the 2019 ant-inspired shaping method. Static shaping did not reproduce the reported earlier training record, and best training trajectories and final policies told different stories. A source audit and a minimal intervention showed that carrying eligibility traces across episodes contributed to final policy instability. Resetting the traces substantially improved original return and success over 100 seeds.
+
+ On the repaired common learner, we then tested information from pheromone separately from the learner repair. The proposed method weights memory by actual trajectory returns, retains early static experience, and mixes in dynamic evidence locally. Disjoint screening and confirmation seeds, several tasks, shared interaction budgets, and evaluation on the original reward support comparisons with the components.
+
+ The learning-loop repair improved performance. Exploratory comparisons favor the new shaping method over raw pheromone, while the additional benefit of mixing remains unresolved.The primary and secondary tables specify the conditions. The repaired implementation had a lower mean shortest-trajectory record in our descriptive comparison with the paper. Its best record occurred later than the paper’s static AIBS. The evidence supports greater reproducibility and final policy stability, with task-dependent benefits from experience-based potentials.
+
+ The original folders retain negative outcomes from earlier experiments on fixed mixing, global return trend adaptation, and clipping. The confirmation cohort remains fixed for the reported evaluation.
+
+ 9. Files, verification, and sources
+
+ study.py                  Numerical core, repair controls, methods, and common evaluation
+study_v1.py               Screening version with a small float-buffer fix
+../02_source_audit/direct_reset.py  Original learn() with traces reset each episode
+test_study.py             Independent checks of formulas, counts, and environments
+PROTOCOL.txt / SELECTION.json   Protocol and selection locked before confirmation
+../02_source_audit/repair/ and direct_reset/  Records and models for 500 repair runs
+discovery/                All eight-seed screens, including negative results
+confirm_mc/               Independent confirmation with 80 seeds
+confirm_grids/            Independent confirmation with 30 seeds per grid task
+strong_*/ and unbounded_*/  Controls retaining all history and matching update limits
+AUDIT.json                Verified run counts, budgets, finite models, and source digests
+analysis.json             Means, intervals, permutation tests, and Holm comparisons
+literature_checks.py / .json  Numerical checks of examples from the literature
+literature.json           Paper links, code links, and comparison conditions
+evidence_tables.csv       Final result tables for reuse
+source_manifest.json      Source and protocol digests
+
+python -m unittest discover -s workspace/03_controlled_study -p test_study.py -v
+python workspace/03_controlled_study/literature_checks.py
+python run.py analyze controlled
+python paper/controlled_report.py
+
+Use a fresh --out directory when retraining.
+Dependencies: Python 3.13, NumPy 2.1, SciPy 1.15, Numba 0.61, Matplotlib 3.10, and six.
+
+ The archive includes the author compatibility layer and course environment. workspace/02_source_audit/upstream_author holds the original author files. workspace/02_source_audit/paper_author holds the runnable compatibility copy. The project generated its own models and pheromone priors.
+
+
+  2019 · Dynamic heuristic acceleration of linearly approximated SARSA(lambda): using ant colony optimization to learn heuristics dynamically
+
+  2014 · True Online TD(lambda)
+
+  2012 · Dynamic Potential-Based Reward Shaping
+
+  2017 · Reward Shaping in Episodic Reinforcement Learning
+
+  2003 · Potential-Based Shaping and Q-Value Initialization are Equivalent
+
+  2003 · Principled Methods for Advising Reinforcement Learning Agents
+
+  2025 · Improving the Effectiveness of Potential-Based Reward Shaping in Reinforcement Learning
+
+  Author repository at the pinned revision

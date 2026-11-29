@@ -1,4 +1,4 @@
 {
   "driver": "source",
-  "description": "作者完整 learn() 的论文近似复现：920学生运行、4教师运行"
+  "description": "Approximate replication using the author's complete learn() method: 920 student runs and four teacher runs"
 }

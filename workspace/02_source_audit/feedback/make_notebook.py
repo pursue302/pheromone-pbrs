@@ -9,13 +9,13 @@ def code(text):
     cells.append({'cell_type':'code','id':f'cell-{len(cells)}','execution_count':None,'metadata':{},'outputs':[],
                   'source':text.splitlines(True)})
 
-markdown('''# 基于 2019 年作者代码的探索反馈实验
+markdown('''# Exploration Feedback Based on the 2019 Implementation
 
-问题：信息素引导采样可能过早集中。根据局部信息素集中程度和动作访问次数提供探索反馈，是否改善原始奖励表现？
+Can feedback from local pheromone concentration and action counts improve original reward when pheromone-guided sampling concentrates too early?
 
-来源：[2019 年论文](https://doi.org/10.1007/s10732-019-09408-x)、[作者公开代码](https://github.com/SB-BISS/RLACOSarsaLambda)。这是兼容移植、共同修正和受控扩展；不是论文表 7 的完整复现。
+Sources include the [2019 paper](https://doi.org/10.1007/s10732-019-09408-x) and the [author’s public code](https://github.com/SB-BISS/RLACOSarsaLambda). This study ports the implementation, applies common repairs, and tests a controlled extension to the Table 7 setup.
 
-先看结果，不预设反馈有效。主实验与状态势稳健性检查使用不同种子，分别统计。''')
+The main study and the state-potential robustness check use separate seed cohorts and are analyzed independently.''')
 code('''from pathlib import Path
 import json
 from IPython.display import display, Image, HTML
@@ -24,28 +24,28 @@ if not (HERE / 'README.txt').exists():
     HERE = Path(r'E:\\homework\\462\\02_source_audit/feedback')
 primary = json.loads((HERE/'results/summary.json').read_text(encoding='utf-8'))
 state = json.loads((HERE/'state_results/summary.json').read_text(encoding='utf-8'))
-print('主实验训练步数:', primary['manifest']['unique_training_steps'])
-print('状态势检查训练步数:', state['manifest']['unique_training_steps'])
-print('数值核对:', primary['audits'])
+print('Main study training steps:', primary['manifest']['unique_training_steps'])
+print('State-potential check training steps:', state['manifest']['unique_training_steps'])
+print('Numerical checks:', primary['audits'])
 ''')
-markdown('''## 方法与预算
+markdown('''## Methods and budgets
 
-保留作者 SARSA、tile coding、局部信息素调整、全局蒸发和最佳轨迹沉积。
+The study retains the author’s SARSA, tile coding, local pheromone updates, global evaporation, and best-trajectory deposition.
 
-候选反馈：$b(s,a)=C(s)/\\sqrt{1+N(s,a)}$，其中 $C(s)$ 是局部信息素的相对集中程度。普通计数探索则不乘 $C(s)$。反馈只改变采样动作评分；TD 奖励和信息素质量评价均不包含探索加分。
+The proposed feedback is $b(s,a)=C(s)/\\sqrt{1+N(s,a)}$, where $C(s)$ measures relative local pheromone concentration. Ordinary count exploration omits $C(s)$. The bonus changes scores for action sampling only. TD rewards and pheromone quality use no exploration bonus.
 
-固定组在前 25% 的总预算内学习信息素，之后同时冻结局部与全局更新，保留 Q。动态组继续更新。全部预热交互计入预算，所有组保持相同基础随机探索。另设更强随机探索和不塑形的 SARSA 对照。
+The fixed arm learns pheromone for the first 25% of the budget and then freezes both local and global updates while keeping Q. The dynamic arm continues updating. Warm-up counts toward the common budget, and the base exploration schedule is shared. Additional controls use stronger random exploration and unshaped SARSA.
 
-重要限制：均匀信息素下 $C(s)=0$，因此该候选机制不帮助首次成功前的探索。动作相关势版本不直接适用状态 PBRS 的目标不变定理；状态势检查将各动作信息素取均值，其他规则不变。''')
+Uniform pheromone gives $C(s)=0$, so the proposed feedback cannot help before the first success. State-based PBRS invariance does not directly cover action-dependent potentials. The robustness check averages action pheromone into a state potential and keeps the other rules fixed.''')
 code('''print(json.dumps(primary['manifest']['config'], ensure_ascii=False, indent=2))
 print((HERE/'EXPERIMENT_PROTOCOL.txt').read_text(encoding='utf-8'))
 ''')
-markdown('''## 全部场景的原始奖励结果
+markdown('''## Original returns on all tasks
 
-负回报越接近零越好。训练和评估均保留失败及超时，不从均值中删除。''')
+Higher returns are better. Training and evaluation averages include failures and timeouts.''')
 code('''def result_table(summary):
     methods = ['sarsa','fixed','dynamic','dynamic_count','dynamic_feedback','dynamic_random']
-    rows = ['<table><tr><th>任务</th><th>方法</th><th>原始回报</th><th>原始折扣回报</th><th>成功率</th><th>回报 AUC</th></tr>']
+    rows = ['<table><tr><th>Task</th><th>Method</th><th>Original return</th><th>Original discounted return</th><th>Success rate</th><th>Return AUC</th></tr>']
     for scenario, values in summary['methods'].items():
         for method in methods:
             m = values[method]
@@ -58,48 +58,48 @@ result_table(primary)
 code('''display(Image(filename=str(HERE/'results/learning_curves.png')))
 display(Image(filename=str(HERE/'results/feedback_effects.png')))
 ''')
-markdown('''## 配对检验与动态特异性
+markdown('''## Paired tests and effects specific to dynamic shaping
 
-主指标是最终原始折扣回报。95% bootstrap 区间为点区间；主检验另做五任务 Holm 校正。AUC、覆盖率及其他对照帮助解释结果，不替代主指标。
+The primary outcome is final original discounted return. The 95% bootstrap intervals are pointwise, and the five-task primary tests use Holm correction. AUC, coverage, and other controls are secondary.
 
-动态特异性：$(动态+反馈-动态)-(固定+反馈-固定)$。
+Dynamic-specific contrast = (dynamic with feedback − dynamic) − (fixed with feedback − fixed).
 
-超出采样收益：$(动态+反馈-动态)-(SARSA+反馈-SARSA)$。这两个交互差值均为探索性分析。''')
+Extra effect beyond sampling = (dynamic with feedback − dynamic) − (SARSA with feedback − SARSA). Both interactions are exploratory.''')
 code('''for scenario, comparisons in primary['contrasts'].items():
     print('\\n', scenario)
     for name in ['dynamic_feedback__minus__dynamic','dynamic_feedback__minus__dynamic_count',
                  'dynamic_specificity','extra_over_sampling_only']:
         d = comparisons[name]['original_discounted_return']
-        print(name, '差值', round(d['mean'],4), '95% CI', d['ci95'],
-              '主检验校正p', d.get('p_holm_five_scenarios','探索性'))
+        print(name, 'difference', round(d['mean'],4), '95% CI', d['ci95'],
+              'primary Holm p', d.get('p_holm_five_scenarios','exploratory'))
 ''')
-markdown('''## 状态势稳健性检查
+markdown('''## State-potential robustness check
 
-这里使用独立的十个种子；只把动作相关势评分改为动作信息素均值构成的状态势。与主实验分开报告。''')
+This cohort uses ten independent seeds, replacing the action-dependent score with a state potential from mean action pheromone. Its results are reported separately.''')
 code('''result_table(state)
 display(Image(filename=str(HERE/'state_results/learning_curves.png')))
 display(Image(filename=str(HERE/'state_results/feedback_effects.png')))
 ''')
-code('''print((HERE/'results/report_zh.txt').read_text(encoding='utf-8'))
-print((HERE/'state_results/report_zh.txt').read_text(encoding='utf-8'))
+code('''print((HERE/'results/report.txt').read_text(encoding='utf-8'))
+print((HERE/'state_results/report.txt').read_text(encoding='utf-8'))
 ''')
-markdown('''## 探索性强度检查与最终判断
+markdown('''## Exploratory strength checks and final assessment
 
-补测强度 0.25 和 4，与强度 1 使用相同的十个种子及动态基线。全部结果都报告，不把事后选出的最好强度当作独立验证。''')
-code('''print((HERE/'sensitivity_report_zh.txt').read_text(encoding='utf-8'))
-print((HERE/'fresh_followup_zh.txt').read_text(encoding='utf-8'))
+Strengths 0.25 and 4 share the ten seeds and dynamic baseline used in the strength-1 comparison. All strengths are reported. Independent validation tests the setting selected from these exploratory results.''')
+code('''print((HERE/'sensitivity_report.txt').read_text(encoding='utf-8'))
+print((HERE/'fresh_followup.txt').read_text(encoding='utf-8'))
 display(Image(filename=str(HERE/'fresh_followup.png')))
-print((HERE/'final_mc_report_zh.txt').read_text(encoding='utf-8'))
+print((HERE/'final_mc_report.txt').read_text(encoding='utf-8'))
 display(Image(filename=str(HERE/'final_mc.png')))
-print((HERE/'findings_zh.txt').read_text(encoding='utf-8'))
+print((HERE/'findings.txt').read_text(encoding='utf-8'))
 ''')
-markdown('''## 源码与复现
+markdown('''## Source code and replication
 
-阅读 `README.txt`、`PYTHON3_PORT.patch`、`STATE_POTENTIAL.patch` 和两个实验协议。
+See `README.txt`, `PYTHON3_PORT.patch`, `STATE_POTENTIAL.patch`, and the two experiment protocols.
 
-`test_experiment.py` 将一条完整固定轨迹在作者移植版和加速实现中运行，比较权重、资格迹与局部信息素；另外检查上游 tile 投影一致性、真正冻结、回报抵消和零反馈对照。
+`test_experiment.py` compares weights, traces, and local pheromone along a full fixed trajectory in the port and accelerated version. It also checks tile projection, full freezing, reward telescoping, and the zero-feedback control.
 
-运行命令见 README。不要从这里的曲线直接声称方法首次提出或普遍有效；创新论证还需要具体设计差异和相关工作核对。''')
+The README lists execution commands. The curves describe the tested settings. General effectiveness and novelty require separate evidence.''')
 nb={'cells':cells,'metadata':{'kernelspec':{'display_name':'Python 3','language':'python','name':'python3'},
      'language_info':{'name':'python','version':'3.13.5'}},'nbformat':4,'nbformat_minor':5}
 (HERE/'Pheromone_feedback_2019.ipynb').write_text(json.dumps(nb,ensure_ascii=False,indent=1),encoding='utf-8')

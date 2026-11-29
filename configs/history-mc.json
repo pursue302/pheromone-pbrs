@@ -10,7 +10,7 @@
     "return_dynamic_all",
     "mc_dynamic_all"
   ],
-  "description": "保留全部早期经验的MountainCar强基线",
+  "description": "MountainCar baselines that retain all early experience",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

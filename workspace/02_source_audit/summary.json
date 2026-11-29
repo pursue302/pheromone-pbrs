@@ -1228,12 +1228,12 @@
     }
   },
   "labels": {
-    "sarsa": "作者SARSA",
-    "dynamic": "作者动态PA",
-    "static_flag": "作者原静态开关",
-    "static_frozen": "真正冻结／成熟先验",
-    "static_200": "真正冻结／200回合先验",
-    "sarsa_same_tiles": "SARSA／同一tile编码",
-    "dynamic_same_tiles": "动态PA／同一tile编码"
+    "sarsa": "Author SARSA",
+    "dynamic": "Author dynamic PA",
+    "static_flag": "Original PA static switch",
+    "static_frozen": "Fully frozen PA with mature prior",
+    "static_200": "Fully frozen PA with 200-episode prior",
+    "sarsa_same_tiles": "SARSA with matched tile coding",
+    "dynamic_same_tiles": "Dynamic PA with matched tile coding"
   }
 }

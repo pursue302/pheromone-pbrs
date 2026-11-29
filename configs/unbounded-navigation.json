@@ -13,7 +13,7 @@
     "mc_dynamic_all_unbounded",
     "return_mix_unbounded"
   ],
-  "description": "网格更新幅度对齐的补充对照",
+  "description": "Additional grid navigation controls with matched potential update magnitudes",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

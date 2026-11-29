@@ -20,7 +20,7 @@
     "velocity",
     "velocity_shift"
   ],
-  "description": "MountainCar主确认：80种子、12方法、每方法60000交互",
+  "description": "Main MountainCar confirmation: 80 seeds, 12 methods, and 60,000 interactions per method and seed",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

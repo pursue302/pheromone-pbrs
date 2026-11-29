@@ -28,16 +28,16 @@ for (a,b),p in zip(comparisons,adjusted):
 summary['training_steps']=sum(json.loads((HERE/f/'manifest.json').read_text())['unique_training_steps']
                               for f in set(folders.values()))
 (HERE/'fresh_followup.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
-lines=['Mountain Car 新种子验证：强反馈与普通计数',
-       '种子 3000--3009；每种方法 60,000 训练步；探索加分不计入原始回报。',
-       '强度由之前十个敏感性种子选择，这里的种子没有参与选择。',
-       '该单任务验证不能替代跨任务检验。','', '方法 | 原始回报均值 | 成功率']
+lines=['MountainCar validation on fresh seeds: strong feedback and ordinary counts',
+       'Seeds 3000–3009, with 60,000 training steps per method. Original returns exclude exploration bonuses.',
+       'The strength was chosen on ten earlier sensitivity seeds. The fresh cohort had no part in that selection.',
+       'This validation concerns MountainCar.','', 'Method | Mean original return | Success rate']
 for method,m in summary['methods'].items():
     lines.append(f'{method} | {m["original_return"]:.3f} | {m["success_rate"]:.3f}')
-lines += ['', '配对原始回报差值（Mountain Car 的 gamma=1，因此也是原始折扣回报差值）']
+lines += ['', 'Paired differences in original return. MountainCar uses gamma=1, so the same differences apply to original discounted return.']
 for key,d in summary['contrasts'].items():
     lines.append(f'{key}: {d["mean"]:+.3f}, 95% CI {d["ci95"]}, Holm p={d["p_holm_three_comparisons"]:.5f}')
-(HERE/'fresh_followup_zh.txt').write_text('\n'.join(lines),encoding='utf-8')
+(HERE/'fresh_followup.txt').write_text('\n'.join(lines),encoding='utf-8')
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt

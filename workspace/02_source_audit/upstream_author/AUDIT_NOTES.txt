@@ -1,0 +1,110 @@
+Source audit notes on 2019 pheromone shaping and PBRS
+====================================================
+
+Audit date: 2026-11-18
+Paper: Dynamic heuristic acceleration of linearly approximated SARSA(lambda):
+       using ant colony optimization to learn heuristics dynamically
+DOI: https://doi.org/10.1007/s10732-019-09408-x
+Author repository: https://github.com/SB-BISS/RLACOSarsaLambda
+Pinned revision: 95786b39b9ee8c5e004e71ccfa790304cbb3f684
+
+Scope and status
+
+This selected snapshot contains ten core source and documentation files.
+Only line endings were normalized in the upstream snapshot. See
+SOURCE_PROVENANCE.json for details. At the time of these notes, the paper and
+source had been inspected, while the Python 2 port, legacy Gym and submodule
+setup, and learning-curve replication were still pending.
+
+This is the public companion implementation for the 2019 paper. The earlier
+independent PBRS replication and the original 1999 PBRS paper have separate
+provenance.
+
+Source findings (line numbers refer to this snapshot)
+
+1. agents/PAApproximatedSarsaLambdaAgent.py
+   79-80: The backward potential sums pheromone weights over active tiles
+          for the current state and action. It depends on the action.
+   175: old_potential starts at zero each episode.
+   205: Replacing uses rho * potential - old_potential.
+   273: TrueOnline uses (gamma * potential - old_potential) / num_tiling.
+   219, 286: The shaping term enters the SARSA TD error.
+   229: The Replacing local update requires both heuristic_activate and
+        heuristic_dynamic.
+   306: The TrueOnline local update checks heuristic_activate alone.
+        Disabling heuristic_dynamic can therefore leave local updates active.
+   332: The code caches old_potential. Any analysis of telescoping must
+        account for that cache, as the subtracted value is carried forward.
+   340-348: When dynamic updates are enabled, the episode's trajectory is
+            processed after the episode to reinforce pheromone.
+   376-382: Quality is 1/t, and the best successful trajectory is retained.
+            This measures path length in this task.
+   394: Global evaporation.
+   416, 441: Deposition on the current successful trajectory under the relevant
+             condition, as well as on the best trajectory seen so far.
+   187, 256: Trajectories use state-action strings as dictionary keys. A later
+             visit overwrites the earlier entry for the same key within the
+             trajectory. Shared tiles and frequencies across trajectories
+             are separate issues.
+   216-217, 280-281: When done, future_value is set to zero. The code does not
+                     explicitly zero the potential at the same point. Check the
+                     terminal boundary separately when applying standard PBRS.
+
+2. Mountain_Car_Simulation.py
+   7, 78: The script imports and instantiates APHARSSarsaLambdaAgent, which is
+          absent from the retrieved recursive file tree at this revision.
+   85, 87: The referenced MountainCarPher.pkl and MountainCarTrace.pkl files
+           are also absent. The retrieved source alone cannot reproduce the
+           paper tables directly.
+
+3. README.md lists Python 2.72, NumPy, SciPy, Gym, and Pygame. A full
+   replication also requires handling the older dependencies and submodules.
+
+Scope of the paper's evidence
+
+Section 5.2 compares dynamic pheromone shaping with pheromone learned in
+advance and kept fixed. In Table 7, the average iteration index of the best
+solution is about 89 for dynamic shaping, 75 for static shaping, and 96.8
+for plain SARSA. This measures the location of a run's best record, which
+differs from time to a prespecified threshold. The dynamic variant still
+learned under the tested conditions.
+
+The author suggests that value updates absorb the pheromone indirectly and
+may be slow to follow it. This interpretation is a hypothesis about the
+results. The implementation differences identified above were replication
+checkpoints, and their effects on the published curves had yet to be isolated
+through controls.
+
+Visit frequency
+
+PBRS cannot infer from a tau value whether its concentration comes from high
+return or repeated visits. Telescoping with a fixed potential is an algebraic
+property of trajectory return. It does not normalize visit counts.
+
+For gamma = 0.9 with zero start and terminal potentials, an intermediate
+potential of 100 yields two shaping rewards of 90 and -100. An intermediate
+potential of 10 yields 9 and -10. In both cases, the discounted sum is zero.
+Their local TD signals can still differ during finite training.
+
+Dynamic updates
+
+The pheromone or potential changes with new trajectories, stepwise local
+adjustments, and evaporation even when the map and dynamics stay fixed.
+Time-consistent dynamic PBRS uses
+F_t = gamma * Phi(s_{t+1}, t+1) - Phi(s_t, t).
+The preceding step's added value must equal the value subtracted on the next
+step. Recomputing both terms from the same new table may break cancellation
+across steps.
+
+See Devlin and Kudenko (2012), Dynamic Potential-Based Reward Shaping.
+https://eprints.whiterose.ac.uk/id/eprint/75121/2/p433_devlin.pdf
+Use a common gamma, bounded potentials, and suitable terminal boundaries.
+The return identity by itself guarantees no finite-sample speedup.
+
+Proposed controls
+
+Keep tasks, data budgets, and evaluation on the original reward fixed. Compare
+fully frozen, per-episode, per-batch, and per-step updates. Also compare raw
+concentration with potentials calibrated by return or visit statistics.
+Measure the effect of shaping strength and update frequency across scenarios
+and seeds before choosing a preferred method.

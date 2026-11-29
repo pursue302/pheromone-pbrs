@@ -9631,12 +9631,14 @@
       "sha256": "30aca2e741d27348cb26c8f5b77ac257da01887e5ad4ca0a4ba82a290fd48eb8"
     },
     {
-      "path": "paper_static_replication_20261120/复现结果.html",
+      "path": "paper_static_replication_20261120/%E5%A4%8D%E7%8E%B0%E7%BB%93%E6%9E%9C.html",
+      "path_encoding": "percent-encoded UTF-8",
       "bytes": 14166,
       "sha256": "ee3526d81e5e20b4a2e1709d1c48bd8c467840001aeb0c607df85c01facb202e"
     },
     {
-      "path": "paper_static_replication_20261120/复现结果.txt",
+      "path": "paper_static_replication_20261120/%E5%A4%8D%E7%8E%B0%E7%BB%93%E6%9E%9C.txt",
+      "path_encoding": "percent-encoded UTF-8",
       "bytes": 10152,
       "sha256": "70d82890fc6ee09d3f36bddf9604f235eb7f5173374c52ec43d3e2e569ec2ec8"
     },

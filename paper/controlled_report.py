@@ -3,22 +3,23 @@ from pathlib import Path
 import json, html, csv, re, hashlib
 ROOT=Path(__file__).resolve().parents[1]/'workspace'
 HERE=ROOT/'03_controlled_study'
-NAMES={'plain':'无塑形 SARSA','raw_static':'原始信息素／静态','raw_dynamic':'原始信息素／动态','raw_mix':'原始信息素／固定各半混合',
- 'return_static':'回报校准／静态','return_dynamic':'回报校准／动态','return_mix':'回报校准／固定各半混合',
- 'return_gate':'回报校准／局部计数混合＋限幅','return_gate_unbounded':'新候选：回报校准／局部计数混合',
- 'mc_dynamic':'不加轨迹质量权重的 MC 对照','velocity':'速度势函数','velocity_shift':'速度势函数＋1（自定义对照）','manhattan':'曼哈顿势函数',
- 'return_dynamic_all':'动态校准／保留全部早期经验','mc_dynamic_all':'MC动态／保留全部早期经验',
- 'return_dynamic_all_unbounded':'动态校准／全部经验＋不限幅','mc_dynamic_all_unbounded':'MC动态／全部经验＋不限幅',
- 'return_mix_unbounded':'固定各半校准混合／不限幅'}
-TASKS={'mountain_car':'MountainCar','u_detour':'U 形绕行','four_rooms':'四房间','slippery_rooms':'随机滑移四房间'}
+TITLE = 'Pheromone-Inspired PBRS: Replication, Repair, and Hypothesis Testing'
+NAMES={'plain':'Unshaped SARSA','raw_static':'Static raw pheromone','raw_dynamic':'Dynamic raw pheromone','raw_mix':'Fixed 50/50 mix of raw pheromone',
+ 'return_static':'Static return-calibrated potential','return_dynamic':'Dynamic return-calibrated potential','return_mix':'Fixed 50/50 mix of calibrated potentials',
+ 'return_gate':'Return-Gate with clipping','return_gate_unbounded':'Return-Gate without clipping (proposed method)',
+ 'mc_dynamic':'Monte Carlo control without trajectory-quality weights','velocity':'Velocity potential','velocity_shift':'Velocity potential + 1 (custom control)','manhattan':'Manhattan potential',
+ 'return_dynamic_all':'Dynamic calibrated potential with all early experience','mc_dynamic_all':'Dynamic Monte Carlo with all early experience',
+ 'return_dynamic_all_unbounded':'Dynamic calibrated potential with all experience and no clipping','mc_dynamic_all_unbounded':'Dynamic Monte Carlo with all experience and no clipping',
+ 'return_mix_unbounded':'Fixed 50/50 calibrated mix without clipping'}
+TASKS={'mountain_car':'MountainCar','u_detour':'U-detour','four_rooms':'Four rooms','slippery_rooms':'Slippery four rooms'}
 def esc(x):return html.escape(str(x))
 def table(head,rows):
     return '<div class="scroll"><table><thead><tr>'+''.join('<th>'+esc(x)+'</th>' for x in head)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+esc(x)+'</td>' for x in r)+'</tr>' for r in rows)+'</tbody></table></div>'
 def val(x):return f"{x:.2f}"
 def ci(t):return f"{t['difference']:+.2f} [{t['ci95'][0]:+.2f}, {t['ci95'][1]:+.2f}]"
 def decision(t):
-    if t['p_holm']<.05:return '改善证据' if t['difference']>0 else '变差证据'
-    return '未检出差异'
+    if t['p_holm']<.05:return 'Improvement detected' if t['difference']>0 else 'Decline detected'
+    return 'No difference detected'
 
 def main():
     a=json.loads((HERE/'analysis.json').read_text(encoding='utf8'));rep=a['repair'];s=rep['summary'];c=a['confirmation_joint'];ss=c['summary'];tests=c['tests']
@@ -26,152 +27,152 @@ def main():
     links={x['year']:x['url'] for x in lit}
     pp=[t for t in tests if t['p_holm']<.05 and t['difference']>0]
     nn=[t for t in tests if t['p_holm']<.05 and t['difference']<0]
-    if pp:headline='修正学习循环的收益得到确认；新塑形的优势只在部分对照中成立。'
-    else:headline='修正学习循环的收益得到确认；探索性对照支持新塑形优于原始信息素，但混合本身的额外收益尚未确认。'
+    if pp:headline='The learning-loop repair improved performance. The new shaping method improved on some controls.'
+    else:headline='The learning-loop repair improved performance. Exploratory comparisons favor the new shaping method over raw pheromone, while the additional benefit of mixing remains unresolved.'
     repairrows=[]
-    for name,label in [('source_sarsa','作者公开 SARSA'),('actual_source_reset_only','作者 learn() 仅清空资格迹'),('canonical','我们：标准 Dutch trace＋清空'),('source_static_frozen','作者 PA：真正冻结静态'),('static_reset','我们：静态＋边界修正＋清空'),('static_canonical','我们：静态＋边界修正＋标准 trace')]:
+    for name,label in [('source_sarsa','Released SARSA'),('actual_source_reset_only','Original learn() with trace reset only'),('canonical','Standard Dutch trace with reset'),('source_static_frozen','Original PA with static field fully frozen'),('static_reset','Static PA with boundary repair and trace reset'),('static_canonical','Static PA with boundary repair and standard traces')]:
         z=s[name];repairrows.append([label,100,val(z['final_return']['mean']),f"{z['success']['mean']*100:.1f}%",val(z['ABS']['mean']),val(z['AIBS']['mean'])])
-    paperrows=[['论文 SARSA',103.2,96.8,'未报告'],['论文动态 RS',102.2,89.,'未报告'],['论文静态 RS',101.4,75.,'未报告'],
-        ['本机作者 SARSA',s['source_sarsa']['ABS']['mean'],s['source_sarsa']['AIBS']['mean'],val(s['source_sarsa']['final_return']['mean'])],
-        ['本机作者静态',s['source_static_frozen']['ABS']['mean'],s['source_static_frozen']['AIBS']['mean'],val(s['source_static_frozen']['final_return']['mean'])],
-        ['我们：标准 SARSA',s['canonical']['ABS']['mean'],s['canonical']['AIBS']['mean'],val(s['canonical']['final_return']['mean'])],
-        ['我们：修正静态 PBRS',s['static_canonical']['ABS']['mean'],s['static_canonical']['AIBS']['mean'],val(s['static_canonical']['final_return']['mean'])]]
+    paperrows=[['Paper SARSA',103.2,96.8,'Unreported'],['Paper dynamic RS',102.2,89.,'Unreported'],['Paper static RS',101.4,75.,'Unreported'],
+        ['Released SARSA in our replication',s['source_sarsa']['ABS']['mean'],s['source_sarsa']['AIBS']['mean'],val(s['source_sarsa']['final_return']['mean'])],
+        ['Released static PA in our replication',s['source_static_frozen']['ABS']['mean'],s['source_static_frozen']['AIBS']['mean'],val(s['source_static_frozen']['final_return']['mean'])],
+        ['Standard SARSA with our repairs',s['canonical']['ABS']['mean'],s['canonical']['AIBS']['mean'],val(s['canonical']['final_return']['mean'])],
+        ['Static PBRS with our repairs',s['static_canonical']['ABS']['mean'],s['static_canonical']['AIBS']['mean'],val(s['static_canonical']['final_return']['mean'])]]
     q=next(t for t in rep['tests'] if t['a']=='actual_source_reset_only');qe=next(t for t in rep['tests'] if t['a']=='canonical')
-    phases=['repair','direct_reset','discovery','confirm_mc','confirm_grids','strong_mc','strong_grids','unbounded_mc','unbounded_grids']
-    phases=[(ROOT/'02_source_audit' if name in ('repair','direct_reset') else HERE)/name for name in phases]
-    nnew=sum(len(list((f/'runs').glob('*.json'))) for f in phases)
-    stepsnew=int(sum(json.loads((f/'manifest.json').read_text()).get('physical_steps',json.loads((f/'manifest.json').read_text()).get('steps',0)) for f in phases if (f/'manifest.json').exists()))
-    parts=['<!DOCTYPE html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>蚁群 PBRS：复现诊断、修正与新假设验证</title><style>body{font:16px/1.8 "Microsoft YaHei",sans-serif;color:#243247;background:#f3f5f8;margin:0}main{max-width:1160px;margin:auto;padding:32px 42px;background:white}h1{font-size:30px;line-height:1.4}h2{margin-top:44px;border-bottom:2px solid #dce7f2;padding-bottom:7px;color:#1a567c}h3{margin-top:28px}p{max-width:1060px}.callout{padding:16px 22px;background:#eaf3f9;border-left:5px solid #207eaa}.note{padding:12px 18px;background:#fff3de}table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{border:1px solid #d5dfe6;padding:8px 10px;text-align:left}th{background:#e8eff5}tr:nth-child(even){background:#f6f8fa}.scroll{overflow-x:auto}img{max-width:100%;height:auto;border:1px solid #ddd}pre{white-space:pre-wrap;background:#eff3f7;padding:16px;font:14px/1.7 Consolas,monospace}a{color:#16649b}small{color:#526577}@media print{main{padding:10px}h2{break-after:avoid}table,img{break-inside:avoid}} </style><main>',
-      '<h1>蚁群 PBRS：从复现诊断到改进假设验证</h1>',
-      '<p class="callout"><b>'+headline+'</b><br>本报告按“公开实现问题 → 因果修正 → 与论文对照 → 新方法及独立验证 → 同类文献定位”组织。所有性能均以环境原始奖励评价，不以塑形奖励评分。</p>',
-      f'<p>本轮新增 {nnew} 次训练执行，合计 {stepsnew:,} 次实际训练交互；另复用上一轮作者代码的 100 种子对照。新方法独立确认：MountainCar 80 种子，其余三种场景各 30 种子。初筛 8 种子与确认种子互不重叠。</p>',
-      '<h2>1. 研究背景与准确的问题表述</h2>',
-      '<p>我们想研究的是：如何把轨迹经验变成有用的塑形势函数，从而在有限训练量下提高原始回报。2019 年工作以轨迹质量更新信息素，再把信息素用于动作启发或奖励塑形。论文表 7 中静态塑形较早找到训练中的最好轨迹；其公开实现却在我们的复现条件下出现“训练曾成功、冻结后的策略大多失败”的现象。</p>',
-      '<p>因此，研究起点应写成“公开实现的可重复性和最终策略稳定性存在问题”，不能写成“原论文被证明错误”。原论文的最佳轨迹指标与我们新增的最终策略评估是不同问题，必须分别报告。</p>',
-      '<h2>2. 公开实现为什么差：已确认的主因与尚未确认的原因</h2>',
-      '<p><b>已做因果验证的主因是跨回合资格迹。</b>作者 TrueOnline 分支没有像 Replacing 分支那样在每回合清空 trace，但会重置旧 Q 值等回合变量。上回合留下的资格迹于是把新回合 TD 误差分配给上回合状态。我们没有只靠阅读代码推断：直接调用作者原来的完整 learn()，只在每次调用前增加 trace.fill(0)，其余动作、奖励、探索日程和更新公式不变。</p>',
-      table(['实现','种子数','最终原始回报 ↑','最终成功率 ↑','ABS ↓','AIBS ↓'],repairrows),
-      f'<p>只加这一步，配对原始回报提升为 <b>{ci(q)}</b>；6 项修正检验统一 Holm 校正后 p={q["p_holm"]:.6f}。100 个种子中 {q["wins"]} 个改善，{q["losses"]} 个变差。直接作者代码与我们自己的 reset 实现，100 次运行的训练长度、回报与指标一致，最终权重最大数值误差仅 1.20×10⁻¹²。证据见 direct_reset_equivalence.json。</p>',
-      '<p><b>第二个实现差异是 Dutch trace 的时序。</b>标准算法先衰减旧 trace，再加入新贡献；公开代码先加入贡献、最后衰减，同时沿用标准公式中的 γλ 因子。我们按标准公式修正，并用独立的稠密向量参考计算验证数值。然而修正后的最终均值并未进一步提高：相对“只清空”，'+ci(qe)+f'，校正 p={qe["p_holm"]:.3f}。所以不把它说成主要性能原因。</p>',
-      '<p>静态 PA 另外修正了真实初始势、终止势归零及真正冻结的局部更新开关。前一轮直接作者代码的逐项消融已保留在 author_direct_comparison_20261120；其中部分单项的置信区间跨零。本轮静态组合修正获得大幅改善，但不把组合效果全部归因于某一个边界修正。</p>',
-      '<p class="note">不能由此解释完“为何静态未复现论文的提前学习优势”：公开仓库没有当年使用的静态信息素文件；论文文字和公开脚本在目标位置、奖励及塑形公式上存在歧义；我们只能重新生成先验。多份成熟先验、同编码对照、文字／公式敏感性实验仍未还原静态加速。具体责任比例尚未被识别。</p>',
-      '<img src="repair_evidence.png" alt="资格迹修正前后训练回报与最终策略回报">',
-      '<p><small>左图是训练中回报的 10 回合滚动均值；右图是训练结束后冻结策略的原始回报。左图好不等于右图好。右图误差棒为跨种子均值的近似 95% 区间。</small></p>',
-      '<p>训练过程中Q还在不断更新，能够生成成功轨迹，不等于冻结后的模型已学会稳定策略。源实现最终策略在独立评估中确实大多失败；这里不以训练中的偶尔成功来替它辩护。</p>',
-      '<h2>3. 不仅对比本机复现，也对比论文数据</h2>',
-      '<p>使用作者公开分析脚本的定义：ABS 是每次运行所有训练回合中的最短轨迹记录的均值；SARSA／PA 的记录为实际步数减 1。AIBS 是首次达到该最好记录的回合索引，从 0 开始。二者越小越好。AIBS 不是达到同一预定成功门槛的时间，因此更晚找到一个更短的新纪录，也会增大 AIBS。</p>',
-      table(['来源／方法','ABS ↓','AIBS ↓','最终冻结策略原始回报 ↑'],paperrows),
-      '<p><b>可以说的：</b>我们修正后的静态 ABS=100.33，在这项统计上优于论文静态的均值 101.4，也明显改善本机最终回报。<b>不可以说的：</b>全面超过原论文。我们的 AIBS=115.3 比论文静态的 75 更晚；原论文未报告可直接对齐的最终贪心回报；修正后的普通 SARSA 的 ABS=99.79 也已经更好，不能把这个收益归给蚁群。</p>',
-      '<p>此处是带条件说明的数据对照，不是跨实验的显著性检验。原论文报告的误差与公开绘图代码的区间标记不完全一致，且缺少其逐种子原始数据。没有计算“我们显著超过论文”的 p 值，也不以现代机器的秒数对比其运行时间。我们的静态ABS100.33对应真实物理步数101.33；论文表格的索引起点无法从原始数据再次核验，因此尤其不应将约1步的名义差当作可靠的超越证据。</p>',
-      '<p>该部分使用历史 Gym 实现、200 个完整学生回合，单回合上限 1000；静态先验来自固定的独立 HA 教师，1000 回合、111259 次交互。这里评估的是“给定同一已学先验后的学生性能”。先验成本另列，不能与下文总预算实验混为一谈。</p>',
-      '<h2>4. 我们提出的新想法及其完整流程</h2>',
-      '<p><b>新假设：</b>信息素浓度同时混入“访问次数”和“轨迹质量”。直接使用浓度，或者让线上记忆无条件覆盖旧经验，都可能不稳定。我们把信息素改成回报加权的轨迹记忆，归一化为状态价值提示；保留早期静态记忆，再按每个状态收到的新轨迹数控制动态记忆的影响。</p>',
-      '''<pre>对成功轨迹 k，真实奖励序列为 r，长度为 T_k：
-G_t = r_t + γr_(t+1) + …，q_k = 1/T_k
-每个状态分箱在一条轨迹中仅计一次，采用最后一次访问的 G_t。
+    audit = json.loads((HERE / 'AUDIT.json').read_text(encoding='utf8'))
+    nnew, stepsnew = audit['total_runs'], audit['total_steps']
+    parts=['<!DOCTYPE html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+TITLE+'</title><style>body{font:16px/1.8 system-ui,sans-serif;color:#243247;background:#f3f5f8;margin:0}main{max-width:1160px;margin:auto;padding:32px 42px;background:white}h1{font-size:30px;line-height:1.4}h2{margin-top:44px;border-bottom:2px solid #dce7f2;padding-bottom:7px;color:#1a567c}h3{margin-top:28px}p{max-width:1060px}.callout{padding:16px 22px;background:#eaf3f9;border-left:5px solid #207eaa}.note{padding:12px 18px;background:#fff3de}table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{border:1px solid #d5dfe6;padding:8px 10px;text-align:left}th{background:#e8eff5}tr:nth-child(even){background:#f6f8fa}.scroll{overflow-x:auto}img{max-width:100%;height:auto;border:1px solid #ddd}pre{white-space:pre-wrap;background:#eff3f7;padding:16px;font:14px/1.7 Consolas,monospace}a{color:#16649b}small{color:#526577}@media print{main{padding:10px}h2{break-after:avoid}table,img{break-inside:avoid}} </style><main>',
+      f'<h1>{TITLE}</h1>',
+      '<p class="callout"><b>'+headline+'</b><br>This report audits the released implementation, isolates a repair, compares results with the paper, tests the new method independently, and situates it in prior work. All performance metrics use the original environment reward.</p>',
+      f'<p>This study added {nnew:,} training runs and {stepsnew:,} real training interactions and reused a 100-seed author-code control. Independent confirmation used 80 MountainCar seeds and 30 seeds for each of three grid tasks. The eight screening seeds and the confirmation seeds were disjoint.</p>',
+      '<h2>1. Background and research question</h2>',
+      '<p>How can trajectory experience provide a shaping potential that improves original return under a finite training budget? The 2019 work used trajectory quality to update pheromone for action heuristics or reward shaping. In its Table 7, static shaping found the best training trajectory earlier. Under our replication conditions, the released implementation sometimes succeeded during training, while its frozen policies usually failed.</p>',
+      '<p>The audit concerns the reproducibility of the released implementation and the stability of its final policies. The original paper reports the best trajectory during training. We also evaluate the final policy separately.</p>',
+      '<h2>2. Confirmed and unresolved issues in the released implementation</h2>',
+      '<p><b>Cross-episode eligibility traces are the primary experimentally isolated issue.</b> The TrueOnline branch resets episode variables such as the old Q value while carrying eligibility traces forward. The Replacing branch clears them at each episode. A carried-over trace assigns some of the new episode TD error to states from the previous episode. We ran the author’s complete learn() and added only trace.fill(0) before each call, keeping actions, rewards, exploration, and update formulas fixed.</p>',
+      table(['Implementation','Seeds','Final original return ↑','Final success ↑','ABS ↓','AIBS ↓'],repairrows),
+      f'<p>The trace reset improved paired original return by <b>{ci(q)}</b>. The six repair tests use a common Holm correction (p={q["p_holm"]:.6f}). Of 100 seeds, {q["wins"]} improved and {q["losses"]} declined. The original code with the reset and our reset implementation agreed on training lengths, returns, and metrics across all 100 runs. The largest final weight error was 1.20×10⁻¹². See direct_reset_equivalence.json.</p>',
+      '<p><b>The second difference is the order of Dutch trace updates.</b> The standard algorithm decays the old trace before adding the new contribution. The public code adds the contribution before decay and uses the standard γλ factor. We implemented the standard order and checked it against an independent dense-vector calculation. Relative to the reset alone, the mean return difference was '+ci(qe)+f' (adjusted p={qe["p_holm"]:.3f}). The data give no evidence that this second change improved final performance.</p>',
+      '<p>For static PA, we also corrected the initial potential, zeroed the terminal potential, and fixed the local-update switch for a full freeze. The individual controls are in author_direct_comparison_20261120 in the archive, and some of their intervals span zero. The combined repair improved static PA substantially, with each boundary change’s contribution still unresolved.</p>',
+      '<p class="note">The failure to reproduce the reported static speedup has additional unresolved causes. The original static pheromone file is absent from the public repository, and the paper and script differ on the goal position, reward, and shaping formula. We regenerated the prior and tested several mature priors, matched tile coding, and paper-text and formula variants. These controls did not recover the reported speedup or identify each discrepancy’s contribution.</p>',
+      '<img src="repair_evidence.png" alt="Training and final policy returns before and after the eligibility-trace repair">',
+      '<p><small>The left panel shows the 10-episode rolling mean of training return. The right panel shows the final frozen policy’s original return, with approximate 95% intervals across seeds.</small></p>',
+      '<p>The policy can produce occasional successes while Q is being updated. Independent evaluation of the frozen policies showed that most runs of the released implementation still failed.</p>',
+      '<h2>3. Replication and comparison with the paper</h2>',
+      '<p>In the author’s analysis script, ABS averages each run’s shortest recorded training trajectory. SARSA and PA record actual steps minus one. AIBS averages the zero-based index of the first episode to set that record. Lower is better for both metrics. AIBS tracks each run’s own best trajectory, so a later improvement can increase AIBS even if it finds a shorter route.</p>',
+      table(['Source and method','ABS ↓','AIBS ↓','Final frozen policy original return ↑'],paperrows),
+      '<p>Repaired static PA achieved ABS=100.33, compared with the paper’s static mean of 101.4, and improved final return in our replication. Its AIBS was 115.3 versus the paper’s 75. The paper gives no directly comparable final greedy return. Repaired plain SARSA achieved ABS=99.79, so the data do not isolate a pheromone benefit for ABS.</p>',
+      '<p>This is a descriptive comparison across different conditions. The paper’s uncertainty reporting differs from the public plotting script, and its per-seed data were unavailable. We report no cross-study p-value or hardware-dependent timing comparison. Our static ABS of 100.33 corresponds to 101.33 physical steps. The original table’s indexing cannot be rechecked, so the apparent difference of about one step offers limited evidence.</p>',
+      '<p>These runs used historical Gym with 200 full student episodes capped at 1,000 steps each. A fixed independent HA teacher supplied the static prior at a cost of 1,000 episodes and 111,259 interactions. This comparison conditions on the learned prior and reports its cost separately from the later total-budget experiments.</p>',
+      '<h2>4. Return calibration and local mixing</h2>',
+      '<p><b>Hypothesis.</b> Pheromone concentration reflects both visitation and trajectory quality. Using concentration directly or allowing online memory to replace early experience can give unstable guidance. We normalize return-weighted trajectory memory into a state-value signal, retain an early static memory, and weight the dynamic component according to the number of new trajectories observed at each state.</p>',
+      '''<pre>For a successful trajectory k with original rewards r and length T_k:
+G_t = r_t + γr_(t+1) + …, q_k = 1/T_k
+Count each state bin once per trajectory, using G_t at the last visit.
 W(s) ← .99 W(s) + q_k
 M(s) ← .99 M(s) + q_k G_t
-V_ant(s) = M(s)/W(s)；没有成功样本时取 −200
+V_ant(s) = M(s)/W(s), with a default of −200 if there are no successful samples.
 Φ_static(s) = .1 V_offline(s)
 Φ_online(s) = .1 V_online(s)
 β(s) = .5 n_new(s)/(n_new(s)+5)
 Φ(s) = (1−β(s)) Φ_static(s) + β(s) Φ_online(s)
-F_t = γ Φ(s_(t+1)) − Φ(s_t)，r_shaped = r_original + F_t</pre>''',
-      '<p>先用总预算的前 25% 进行不塑形训练，取到完整回合结束；所有方法此阶段完全相同，Q 值继续保留。冻结此时的离线记忆；此后线上记忆只接收新产生的真实成功轨迹。旧最佳轨迹的反复强化不会被当作新的证据。每 10 个完整回合发布一次新势函数，回合内冻结；终止状态势为零。MountainCar 使用 30×30 状态分箱，网格使用实际格子。没有读取环境最短路线，也没有使用评估轨迹更新。</p>',
-      '<p>β(s) 是启发式的局部证据门控，并非统计置信度证明。轨迹质量加权、蒸发、MC 回报、PBRS 和静动态混合各自都有前人基础。课程项目的改进在于这些部件的具体组合、问题定位与实证检验；未声称全领域首次提出。</p>',
-      '<p>这里估计的是“成功轨迹条件下、质量加权且采用最后访问”的经验提示，不是无偏Vπ，更不是已经算出的最优V*。未知状态参考值−200、缩放.1、最大混合率.5和计数常数5是初筛前固定的设计参数，不是理论计算出的最优取值；对它们的系统敏感性尚未完成。所有G值都在真实轨迹结束后由已获得奖励计算，执行动作时不偷看未来。</p>',
-      '<p>另测试了每次势函数变化限幅为 1 的版本。初筛该限幅版本的 MountainCar 回报为 −272.01，取消限幅的版本为 −164.15，因此锁定不做限幅的版本，再用独立种子确认。这是由初筛得出的选择，不是看到确认结果后换方法。全部方案与负结果保留。</p>',
-      '<p>该机制属于“蚁群思想下的轨迹质量加权记忆＋PBRS”。新方案没有独立模拟几千只额外蚂蚁，也没有在动作选择时另加一项 ACO 启发；旧信息通过塑形后的 Q 间接影响后续轨迹。原始信息素控制组仍调用作者的全局更新，并保留其局部更新公式。不能把新方案称为原作者算法的逐行复现。</p>',
-      '<p>对一个固定的已发布状态势函数，完整回合满足 ΣγᵗF_t=−Φ(s₀)，因此原始任务目标不因塑形而被替换。程序逐回合验证该等式。势函数跨回合变化的目标是改善有限训练过程，不能据此保证线性近似、固定学习率的 SARSA 必然收敛或更快。</p>',
-      '<h2>5. 公平测试：场景、方法、成本与结果</h2>',
-      table(['场景','关键难点','每方法训练总交互','单回合上限','独立确认种子'],[
-          ['MountainCar','连续位置／速度；需要先反向积累动能',60000,1000,80],
-          ['U 形绕行','必须先远离目标，绕过障碍开口',30000,200,30],
-          ['四房间','墙体和狭窄门口，局部经验的泛化',30000,200,30],
-          ['随机滑移四房间','同四房间，动作滑移概率 .15',30000,200,30]]),
-      '<p>所有本轮塑形对照使用同一修正 True Online SARSA、作者 action-specific tile coding、同一学习率和探索率 ε=.025。MountainCar γ=1，网格 γ=.99，λ=.9。采集离线记忆已计入总交互预算。所有方法在相同种子上的初始轨迹哈希完全相同；额外评估不参加学习且各方法评估预算相同。训练预算固定，因此成绩只能表示给定预算下的表现，不能称为已完全收敛。</p>',
-      '<p>确认阶段的最终评估是冻结后的贪心策略：MountainCar 用 20 个固定位置起点，随机滑移场景用 20 个评估回合，确定性网格固定起点一次。每个数字先在单个种子内对评估回合平均，再对训练种子平均。数值越接近零越好；负数来自每步惩罚，完全超时为 MountainCar −1000、网格 −200。</p>']
+F_t = γ Φ(s_(t+1)) − Φ(s_t), r_shaped = r_original + F_t</pre>''',
+      '<p>The first 25% of the interaction budget uses unshaped training through the end of a full episode. All methods share this prefix and keep their learned Q values. Early memory is then frozen, and online memory receives new successful trajectories. Repeated reinforcement of a historical best trajectory supplies no new evidence. The potential is published every ten complete episodes and held fixed within each episode, with zero terminal potential. MountainCar uses a 30×30 state grid. Grid tasks use their actual cells. The method uses neither shortest-path labels nor evaluation trajectories.</p>',
+      '<p>β(s) is a heuristic local gate based on the amount of evidence. Trajectory weighting, evaporation, Monte Carlo returns, PBRS, and static-dynamic mixing have precedents. The contribution is the specific combination, diagnosis, and evaluation of these components.</p>',
+      '<p>The estimate is conditional on successful trajectories, uses quality weights, and takes the last visit. It is a heuristic for state value. The default −200, scale .1, maximum mixing weight .5, and count constant 5 were fixed before screening. Their systematic sensitivity remains open. Returns are computed after the actual trajectory ends using rewards already observed.</p>',
+      '<p>We also tested a version that clips each potential update to magnitude 1. Its screened MountainCar return was −272.01, versus −164.15 without clipping. The screening set therefore selected the unclipped method before independent confirmation. All variants and negative results are preserved.</p>',
+      '<p>The method combines ant-inspired trajectory-quality weighting with PBRS. Old information influences later trajectories indirectly through shaped Q values. The method uses only actual trajectories and adds no ACO term to action selection. Raw-pheromone controls still call the author’s global update and use the original local update formula.</p>',
+      '<p>For a fixed published state potential, a full episode satisfies ΣγᵗF_t=−Φ(s₀). The code checks the identity every episode. Updating the potential between episodes aims to improve learning under a finite budget. The identity does not establish convergence or acceleration for SARSA with linear approximation and a fixed learning rate.</p>',
+      '<h2>5. Matched tasks, methods, budgets, and results</h2>',
+      table(['Task','Main challenge','Training interactions per method','Episode limit','Independent confirmation seeds'],[
+          ['MountainCar','Continuous position and velocity. The car first moves away from the goal to build momentum.',60000,1000,80],
+          ['U-detour','The route initially leads away from the goal and goes around a barrier.',30000,200,30],
+          ['Four rooms','Walls and narrow doors test whether local experience generalizes.',30000,200,30],
+          ['Slippery four rooms','The four-room layout with action slip probability .15.',30000,200,30]]),
+      '<p>All shaping comparisons use the same repaired True Online SARSA, action-specific tile coding from the author, learning rate, and exploration rate ε=.025. MountainCar uses γ=1, grids γ=.99, and all use λ=.9. Offline memory collection counts toward the total budget. The warm-up trajectory hashes agree across methods for each seed. Evaluation provides no training updates and uses the same budget across methods. The outcomes describe performance at a fixed training budget.</p>',
+      '<p>Final confirmation evaluates the frozen greedy policy on 20 fixed MountainCar starting positions, 20 episodes in the slippery task, and one fixed start per deterministic grid. We average evaluation episodes for each training seed and then average across seeds. Higher returns are better. Each step carries a penalty, and full timeouts yield −1000 on MountainCar or −200 on grids.</p>']
     methodorder=list(NAMES)
     for key,z in ss.items():
-        parts.append('<h3>'+TASKS[key]+'：最终原始回报与学习过程</h3>')
+        parts.append('<h3>'+TASKS[key]+' — final original return and learning curves</h3>')
         rr=[]
         for m in methodorder:
             if m not in z:continue
             v=z[m];rr.append([NAMES[m],v['final_return']['n'],val(v['final_return']['mean']),val(v['final_return']['sd']),
                 f"{100*v['success']['mean']:.1f}%",val(v['auc']['mean']),val(v['final_discounted_return']['mean'])])
-        parts.append(table(['方法','种子','最终均值 ↑','跨种子标准差','成功率 ↑','学习曲线 AUC ↑','原始折扣回报 ↑'],rr))
-    parts+=['<p>AUC 是各检查点的原始评估回报对总训练交互积分后除以预算；同一场景中越大越好。它概括整个训练过程，不仅看最后一次。不同场景奖励和时限不同，AUC 不跨场景直接求平均。完整曲线、每次运行的原始数据与模型均保留。</p>',
-      '<img src="confirm_mc/learning_curves.png" alt="MountainCar确认学习曲线"><img src="confirm_grids/learning_curves.png" alt="三类网格确认学习曲线">',
-      '<h3>主要检验：新候选是否比各组成部分更好</h3>',
-      '<p>以下是配对均值差（新候选减对照）及 bootstrap 95% 区间。另做配对随机符号置换检验；4 场景×5 对照共 20 项统一 Holm 校正。正差值代表新候选更好。区间与校正检验回答不同问题，显著性结论按校正 p 值判断。</p>',
-      table(['场景','对照','原始回报配对差 [95%区间]','Holm p','判断'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in tests]),
-      f'<p>20 项主要对照中，获得改善证据 {len(pp)} 项，变差证据 {len(nn)} 项，其余未检出差异。没有显著差异不等于两方法等效。把结果写成“全面优于静态、动态及 SARSA”必须同时得到这些对照的支持；本报告不做这样的预设。</p>',
-      '<h3>次要检验：简单原始信息素混合是否足够</h3>']
+        parts.append(table(['Method','Seeds','Final mean ↑','SD across seeds','Success ↑','Learning curve AUC ↑','Original discounted return ↑'],rr))
+    parts+=['<p>AUC integrates the checkpoint original evaluation returns over training interactions and divides by the budget. Higher is better within a task. It describes the full learning curve. Reward scales and episode limits differ across tasks, so AUC is reported for each task. The offline archive retains complete curves, individual run records, and models.</p>',
+      '<img src="confirm_mc/learning_curves.png" alt="MountainCar confirmation learning curves"><img src="confirm_grids/learning_curves.png" alt="Confirmation learning curves for three grid tasks">',
+      '<h3>Primary comparisons against the components</h3>',
+      '<p>The table reports paired mean differences (candidate minus control) with 95% bootstrap intervals. Paired sign-flip tests cover five controls in each of four tasks, with Holm correction across all 20 comparisons. Positive differences favor the proposed method. Statistical decisions use the adjusted p-values.</p>',
+      table(['Task','Control','Paired original return difference [95% interval]','Holm p','Result'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in tests]),
+      f'<p>Of the 20 primary comparisons, {len(pp)} detected improvements and {len(nn)} detected declines. A comparison with no detectable difference leaves equivalence open. The results define the evidence against the static, dynamic, and SARSA controls.</p>',
+      '<h3>Secondary comparisons for a simple raw-pheromone mix</h3>']
     secondary=c.get('secondary_tests',[])
-    parts.append(table(['场景','对照','固定各半混合减对照 [95%区间]','8项 Holm p','判断'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in secondary]))
-    parts+=['<p>这组是事先锁定的次要假设，其检验族单独标记。即使在某场景优于原始静态／动态，也不能将它替代主要候选或隐去普通 SARSA 的成绩。</p>',
-      '<h3>探索性解释：新势函数组合与原始信息素浓度比较</h3>',
-      '<p>以下8项是看过主要确认结果后增加的解释性比较，均使用同一固定确认集，候选方法没有重新调参；仍对这8项作Holm校正。它们不是预先锁定的主要检验，不能用来替代上面的0项主要优势结论。</p>',
-      table(['场景','原始浓度对照','新候选减对照 [95%区间]','探索性 Holm p','判断'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in c['posthoc_raw_controls']]),
-      '<p>三类网格的6项原始浓度对照全部得到改善支持。新候选最终回报分别为U形−17.00、四房间−15.67、滑移−20.32，原始静态为−55.67／−47.23／−38.86，原始动态为−43.73／−77.60／−42.49。因而可以讲“对直接使用原始浓度的单一方法，在障碍和随机性场景观察到优势”。但经过相同回报校准的单独静态／动态也很强，尚不能把该组合收益归因于混合门控本身。</p>',
-      '<p>MountainCar的新候选均值−202.74，校准静态−247.71、校准动态−303.62、固定混合−251.24、普通SARSA−240.13；纯速度势为−214.00。对动态校准的均值差为+100.88，单项95%区间[30.42,173.92]，但20项校正p=.124，属于值得继续验证的改善迹象。对普通SARSA的区间仍跨零。另做的20项学习曲线AUC解释性检验也未发现校正后优势，不能宣称稳定加速。</p>',
-      '<h3>更强的补充对照：保留全部经验，并对齐不限幅设置</h3>',
-      '<p>主实验的“校准纯动态”指势函数只使用后续新轨迹，Q仍保留全部训练。为避免把丢失早期信息、或更新限幅造成的差异当作混合收益，补充了保留所有早期轨迹的动态估计、同样保留全部轨迹的无权重MC，以及与新候选对齐的不限幅动态／MC／固定混合。候选及其超参数没有改动；这些补充是在看到主结果后增加的更强对照，20项作为一个探索性检验族。</p>',
-      table(['场景','更强对照','新候选减对照 [95%区间]','探索性20项 Holm p','判断'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in c.get('strong_control_tests',[])]),
-      '<p><b>强基线使解释发生了重要变化。</b>MountainCar保留全部经验的动态校准均值为−208.01，不限幅为−209.75，已接近新候选−202.74；保留全部经验且不限幅的无权重MC甚至为−195.59。20项补充检验均未检出新候选优势。因此，原来相对“只用后续数据的动态”约100分的均值差，大部分在保留早期经验后消失；这提示经验保留比复杂门控更关键，但对各部件的因果贡献仍应谨慎解释。</p>',
-      '<p>不能据此宣称蚁群质量加权或局部门控是必要部件。当前可支持的是“修正学习器并校准经验势，可显著改善原始浓度方法在网格中的表现”；尚不支持“所设计的蚁群混合机制稳定优于校准后单独方法、普通MC或普通SARSA”。完整故事应该保留这一否证结果，而不是用较弱动态基线制造创新优势。</p>',
-      '<h2>6. 结合代码和结果解释：哪些部件有用</h2>',
-      '<p>资格迹的修正具有最强因果证据：只改一项就出现巨大、可重复的改善；普通 SARSA 无须信息素也获得该收益。标准化学习器以后，塑形收益明显更难获得，说明过去混杂的数值问题可能掩盖了真实方法差异。</p>',
-      '<p>原始信息素的局部更新、全局蒸发和最佳轨迹反复沉积，使“浓度”并不等同于“剩余原始回报”。新方法的分子／分母归一化及每轨迹计数，可以在实现层面消除访问次数重复累积的直接影响；但这不自动证明其势函数预测更准，更不自动证明性能更高。线上轨迹也受当前策略影响，独立计数并不等于独立同分布采样。</p>',
-      '<p>混合可以减轻坏的单一信息源，也可能只是稀释噪声。回报校准、状态势、局部门控、发布时间同时改变时，整体改善不足以证明每个部件都有贡献。本轮已经用纯静态、纯动态、固定混合、MC 不加权、限幅／不限幅对照缩小解释范围；若门控对固定混合没有差异，就必须保留“门控本身尚无额外证据”的结论。</p>',
-      '<p>尤其要查看不加轨迹质量权重的 MC 对照：若它相当或更好，则“只用真实轨迹、正确归一化”可能比“蚁群质量加权”更关键。不能把普通 MC 的收益包装成蚁群独有收益。固定混合若在 MountainCar 有优势、网格无优势，应解释为任务依赖，而非普遍适应性。</p>',
-      '<p>也不能用“MDP只看局部，所以无法学习整条轨迹”解释原作者结果。TD本来就通过价值传播学习长期回报；我们测试的是有限样本下势函数的信息质量与更新方式，而非否定MDP对长期决策的表达能力。</p>',
-      '<h2>7. 同类论文与补充比较</h2>',
-      table(['工作','原文结果／理论结论','本项目的对照或启示'],[
-       ['Bromuri 2019','表7静态 ABS101.4／AIBS75；动态102.2／89','直接作者代码、重新生成先验，做修正消融及独立最终策略评估'],
-       ['Devlin & Kudenko 2012','单智能体迷宫：100次×1000回合，均可到41步最优；其随机动态势较慢','动态本身不破坏保序结论；是否加速取决于势函数，不支持“动态天然无效”'],
-       ['Grześ 2017','有限回合终止势会影响目标偏好','按其反例复算：γ=.99时错误值990／109.9；终止势清零恢复0／100'],
-       ['Wiewiora 2003','固定状态PBRS与合适的Q初始化在指定条件下等价','补做5000步表格小例，决策一致，最大坐标误差5.33e-15；不外推到动态线性近似'],
-       ['Müller & Kudenko 2025','DQN MountainCar：250000步、10次训练；指数速度势，奖励偏移b=1最佳、b=0其次，其余及无塑形未在该预算收敛','本文真实补测线性速度、+1速度与曼哈顿势；属于共同骨干下的相关启发式对照，不能冒称重现原DQN论文']]),
-      '<p>2025 年论文的潜在函数偏移是 Φ_b=Φ+b/(γ−1)，并用指数底数32；其 γ=.99、回合上限200。我们这里的“速度＋1”就是线性势加1，γ=1、上限1000，<b>绝不等于该论文的 b=1</b>。这些比较用来检验启发式与奖励尺度是否值得研究，而不是拿不同预算、不同学习器的数字评选谁最好。2012 年多智能体部分有不同结论，本文不将其单智能体结果泛化到所有任务。</p>',
-      '<p>文献共同支持的研究问题是：保留原任务最优目标，只是塑形的必要基础；如何从经验构造、归一化、更新一个在有限训练中有效的势函数，仍需要实证。我们的贡献定位在可重复的实现诊断与具体机制检验，足以构成课程研究；对“比单独方法更优”的主张则严格服从上面的独立验证结果。</p>',
-      '<h2>8. 可以用于汇报的完整故事</h2>',
-      '<p>我们从2019年的蚁群启发式塑形出发，最初发现静态塑形未还原论文中的提前学习效果，而且训练中的最佳记录与最终策略表现脱节。直接审计和最小改动验证表明，公开学习循环的跨回合资格迹是最终策略不稳定的重要原因。仅修正这一点，就让100种子的原始回报与成功率大幅改善。</p>',
-      '<p>在此基础上，我们没有把学习器修正当作新的奖励塑形贡献，而是在统一、修正后的学习器上研究信息素本身：让浓度表达真实轨迹的回报质量而非重复访问；保留静态经验，同时根据新轨迹证据逐状态混入动态经验。采用互不重叠的初筛与确认种子、多种困难环境、相同总交互预算和原始回报评价，比较该组合与各个组成部分。</p>',
-      '<p>'+headline+'具体优劣与成立范围以主要和次要检验表为准。论文原来的最短轨迹指标在我们的修正实现中可以更好，但“达到自己最好记录的回合索引”并未超过论文静态结果，因此结论应是提高了可重复性与最终策略稳定性，并探索经验势函数的任务依赖收益，而非宣布全面超越原论文。</p>',
-      '<p class="note">前几轮固定混合、全局回报趋势自适应及限幅实验中已有负结果，均保留在原目录。它们属于研究过程的反例，不能删除后声称一直稳定改善；本轮确认集也不用于继续调整超参数。</p>',
-      '<h2>9. 文件、复核方法与来源</h2>',
-      '''<pre>study.py                  当前数值核心、修正消融、新方法与统一测试
-study_v1.py               初筛时冻结的原版本（仅float缓冲小修）
-direct_reset.py           调用作者完整learn()，只加回合清空资格迹
-test_study.py             独立公式、轨迹计数与环境检查
-PROTOCOL.txt / SELECTION.json   试验协议与确认前锁定的选择
-repair/ / direct_reset/   500次修正实验的逐运行数据及模型
-discovery/                所有8种子初筛方案，包含负结果
-confirm_mc/               80种子独立确认
-confirm_grids/            各30种子三场景独立确认
-strong_*/ / unbounded_*/  保留全部经验、同幅度更新的补充强基线
-AUDIT.json                完成数、预算、模型有限值和源码冻结核验
-analysis.json             全部均值、区间、置换与Holm检验
-literature_checks.py/json 文献理论小例的实际复算
-literature.json           论文、代码链接与比较条件
-evidence_tables.csv       便于队友整理的最终数据表
-source_manifest.json      源码与协议的校验值
+    parts.append(table(['Task','Control','Fixed 50/50 mix minus control [95% interval]','Eight-test Holm p','Result'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in secondary]))
+    parts+=['<p>These prespecified secondary tests form their own family. Their comparisons against static and dynamic raw pheromone complement the results for the main candidate and plain SARSA.</p>',
+      '<h3>Exploratory comparisons against raw pheromone concentration</h3>',
+      '<p>These eight explanatory comparisons were added after the primary results. They reuse the fixed confirmation cohort, with candidate parameters unchanged, and receive their own Holm correction. The prespecified primary family had zero detected improvements.</p>',
+      table(['Task','Raw-pheromone control','Candidate minus control [95% interval]','Exploratory Holm p','Result'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in c['posthoc_raw_controls']]),
+      '<p>All six raw-concentration contrasts on the grid tasks favored the proposed method. Its final means were −17.00 on U-detour, −15.67 on four rooms, and −20.32 on slippery four rooms. Static raw pheromone scored −55.67, −47.23, and −38.86. Dynamic raw pheromone scored −43.73, −77.60, and −42.49. The three tasks show a benefit over the raw components. The calibrated static and dynamic methods also performed well, leaving the contribution of mixing unresolved.</p>',
+      '<p>On MountainCar, the candidate averaged −202.74, calibrated static −247.71, calibrated dynamic −303.62, fixed mixing −251.24, and plain SARSA −240.13. Velocity alone yielded −214.00. The difference from calibrated dynamic was +100.88, with an individual 95% interval of [30.42, 173.92] and 20-test adjusted p=.124. The interval against plain SARSA spanned zero. A separate exploratory family of 20 learning-curve AUC tests yielded no adjusted evidence of a speedup.</p>',
+      '<h3>Stronger controls with matched history and update limits</h3>',
+      '<p>The main dynamic potential uses only later trajectories while Q retains learning from the full run. Added controls retain all early trajectories in the dynamic estimate, retain all trajectories in an unweighted Monte Carlo estimate, and remove clipping from dynamic, Monte Carlo, and fixed mixing to match the proposed method. These post hoc controls keep the candidate and its settings fixed. Their 20 comparisons form one exploratory family.</p>',
+      table(['Task','Stronger control','Candidate minus control [95% interval]','Exploratory 20-test Holm p','Result'],[[TASKS[t['scenario']],NAMES[t['b']],ci(t),f"{t['p_holm']:.4f}",decision(t)] for t in c.get('strong_control_tests',[])]),
+      '<p><b>Retaining early experience narrowed the MountainCar gap.</b> Dynamic calibration with all experience averaged −208.01, or −209.75 without clipping, near the candidate’s −202.74. Unweighted Monte Carlo with all experience and no clipping averaged −195.59. None of the 20 additional tests detected a candidate advantage. Most of the roughly 100-point difference from later-only dynamic memory disappeared when early experience was retained. That suggests a role for memory retention while leaving the causal contributions of individual components open.</p>',
+      '<p>The repaired learner with calibrated potentials improved on raw concentration in the grids. The results provide no consistent additional benefit of the proposed mix over calibrated components, plain Monte Carlo, or plain SARSA, and do not establish a need for quality weighting or local gating.</p>',
+      '<h2>6. What the code and controls tell us about each component</h2>',
+      '<p>The trace reset has the strongest causal evidence. One change substantially and reproducibly improved plain SARSA, which uses no pheromone. Shaping effects are harder to isolate after standardizing the learner, suggesting that numerical issues may have obscured the earlier comparisons.</p>',
+      '<p>Local updates, global evaporation, and repeated best-trajectory deposition make raw concentration a different quantity from remaining original return. Normalization by accumulated weight and deduplication within each trajectory prevent a repeated visit from directly increasing the count. Predictive quality and policy performance still require evidence. The current policy influences online trajectories, so per-trajectory counts do not make the samples independent and identically distributed.</p>',
+      '<p>Mixing may alleviate a weak information source or dilute noise. Return calibration, state representation, local weighting, and publication timing all changed, so the combined result cannot identify every component’s contribution. Static, dynamic, fixed mixing, unweighted Monte Carlo, and clipping controls narrow the interpretation. These comparisons have yet to show an additional effect of the gate over fixed mixing.</p>',
+      '<p>Comparable or stronger unweighted Monte Carlo results would point to actual trajectories and normalization as influential factors. A fixed mix might help one task while yielding little benefit on another. Evidence must identify the contribution of ant-inspired quality weights independently of the Monte Carlo estimate.</p>',
+      '<p>TD already propagates value across many steps and can learn long-run returns in an MDP. This study tests information quality and update schedules under finite budgets.</p>',
+      '<h2>7. Related work and additional comparisons</h2>',
+      table(['Study','Reported result or theorem','Comparison or implication for this project'],[
+       ['Bromuri 2019','Table 7 static ABS 101.4 and AIBS 75. Dynamic ABS 102.2 and AIBS 89.','Use the author code and regenerated priors, add repair controls, and evaluate the final policy independently.'],
+       ['Devlin & Kudenko 2012','In a single-agent maze, 100 runs of 1,000 episodes could reach the 41-step optimum. Their random dynamic potential learned more slowly.','Dynamic PBRS can preserve policy ordering. Learning speed depends on the chosen potential.'],
+       ['Grześ 2017','A finite episode’s terminal potential can affect goal preferences.','At γ=.99, recreating the example gives 990 and 109.9 with the wrong terminal boundary. Setting it to zero restores 0 and 100.'],
+       ['Wiewiora 2003','Fixed state PBRS and suitable Q initialization are equivalent under stated conditions.','A 5,000-step tabular check agrees in action choices, with maximum coordinate error 5.33e-15. Dynamic linear approximation is outside this check.'],
+       ['Müller & Kudenko 2025','MountainCar DQN uses 250,000 steps and ten runs with an exponential velocity potential. Reward shift b=1 performed best and b=0 next. The other settings and the unshaped control did not converge within the budget.','We tested linear velocity, velocity + 1, and Manhattan potentials with our common learner. This evaluates related heuristics under a different protocol.']]),
+      '<p>The 2025 study uses a potential shift Φ_b=Φ+b/(γ−1), an exponential base of 32, γ=.99, and a 200-step cap. Our linear velocity + 1 control uses γ=1 and a 1,000-step cap. The two offsets have different definitions. These comparisons motivate tests of heuristics and reward scale under matched conditions. The 2012 multi-agent findings differ from its single-agent results, which apply to the studied maze.</p>',
+      '<p>Preserving the original objective is a foundation for PBRS. Constructing, normalizing, and updating a useful potential under finite training still requires experimental evidence. The project contributes a reproducible source diagnosis and tests a specific mechanism. Claims about outperforming individual calibrated methods depend on the independent confirmation.</p>',
+      '<h2>8. Findings for the project report</h2>',
+      '<p>We began with the 2019 ant-inspired shaping method. Static shaping did not reproduce the reported earlier training record, and best training trajectories and final policies told different stories. A source audit and a minimal intervention showed that carrying eligibility traces across episodes contributed to final policy instability. Resetting the traces substantially improved original return and success over 100 seeds.</p>',
+      '<p>On the repaired common learner, we then tested information from pheromone separately from the learner repair. The proposed method weights memory by actual trajectory returns, retains early static experience, and mixes in dynamic evidence locally. Disjoint screening and confirmation seeds, several tasks, shared interaction budgets, and evaluation on the original reward support comparisons with the components.</p>',
+      '<p>'+headline+'The primary and secondary tables specify the conditions. The repaired implementation had a lower mean shortest-trajectory record in our descriptive comparison with the paper. Its best record occurred later than the paper’s static AIBS. The evidence supports greater reproducibility and final policy stability, with task-dependent benefits from experience-based potentials.</p>',
+      '<p class="note">The original folders retain negative outcomes from earlier experiments on fixed mixing, global return trend adaptation, and clipping. The confirmation cohort remains fixed for the reported evaluation.</p>',
+      '<h2>9. Files, verification, and sources</h2>',
+      '''<pre>study.py                  Numerical core, repair controls, methods, and common evaluation
+study_v1.py               Screening version with a small float-buffer fix
+../02_source_audit/direct_reset.py  Original learn() with traces reset each episode
+test_study.py             Independent checks of formulas, counts, and environments
+PROTOCOL.txt / SELECTION.json   Protocol and selection locked before confirmation
+../02_source_audit/repair/ and direct_reset/  Records and models for 500 repair runs
+discovery/                All eight-seed screens, including negative results
+confirm_mc/               Independent confirmation with 80 seeds
+confirm_grids/            Independent confirmation with 30 seeds per grid task
+strong_*/ and unbounded_*/  Controls retaining all history and matching update limits
+AUDIT.json                Verified run counts, budgets, finite models, and source digests
+analysis.json             Means, intervals, permutation tests, and Holm comparisons
+literature_checks.py / .json  Numerical checks of examples from the literature
+literature.json           Paper links, code links, and comparison conditions
+evidence_tables.csv       Final result tables for reuse
+source_manifest.json      Source and protocol digests
 
-python -m unittest discover -s 03_controlled_study -p test_study.py -v
-python 03_controlled_study/literature_checks.py
-python 03_controlled_study/analyze.py
+python -m unittest discover -s workspace/03_controlled_study -p test_study.py -v
+python workspace/03_controlled_study/literature_checks.py
+python run.py analyze controlled
 python paper/controlled_report.py
 
-重跑训练时必须 --out 新目录，防止覆盖既有结果。
-依赖：Python3.13、NumPy2.1、SciPy1.15、Numba0.61、Matplotlib3.10、six。</pre>''',
-      '<p>本轮依赖作者兼容层与实际课程环境，均在交付包的同名目录中。作者原始文件保存在 02_source_audit/upstream_author；02_source_audit/paper_author 是为运行而作的兼容副本。我们的模型和信息素先验不是原作者发布的实验产物。</p>',
+Use a fresh --out directory when retraining.
+Dependencies: Python 3.13, NumPy 2.1, SciPy 1.15, Numba 0.61, Matplotlib 3.10, and six.</pre>''',
+      '<p>The archive includes the author compatibility layer and course environment. workspace/02_source_audit/upstream_author holds the original author files. workspace/02_source_audit/paper_author holds the runnable compatibility copy. The project generated its own models and pheromone priors.</p>',
       '<ul>']
     for x in lit:parts.append('<li><a href="'+esc(x['url'])+'">'+esc(str(x['year'])+' · '+x['title'])+'</a></li>')
-    parts+=['<li><a href="https://github.com/SB-BISS/RLACOSarsaLambda/tree/95786b39b9ee8c5e004e71ccfa790304cbb3f684">作者公开仓库，固定提交</a></li></ul></main></html>']
-    text='\n'.join(parts);(HERE/'完整研究总结.html').write_text(text,encoding='utf8')
-    plain=re.sub('<[^>]+>',' ',re.sub('</(?:p|h1|h2|h3|tr|pre|li)>','\n',text));plain=html.unescape(plain)
-    plain=plain[plain.find('蚁群 PBRS：从复现诊断'):];(HERE/'完整研究总结.txt').write_text(plain,encoding='utf8')
+    parts+=['<li><a href="https://github.com/SB-BISS/RLACOSarsaLambda/tree/95786b39b9ee8c5e004e71ccfa790304cbb3f684">Author repository at the pinned revision</a></li></ul></main></html>']
+    text='\n'.join(parts);(HERE/'research_summary.html').write_text(text,encoding='utf8')
+    body=text.split('<main>',1)[1]
+    plain=re.sub('<[^>]+>',' ',re.sub('</(?:p|h1|h2|h3|tr|pre|li)>','\n',body))
+    lines=html.unescape(plain).strip().splitlines()
+    (HERE/'research_summary.txt').write_text('\n'.join(line.rstrip() for line in lines)+'\n',encoding='utf8')
     with (HERE/'evidence_tables.csv').open('w',encoding='utf-8-sig',newline='') as f:
         w=csv.writer(f);w.writerow(['scenario','method','n','final_original_return','sd','success','auc','discounted_return'])
         for k,z in ss.items():

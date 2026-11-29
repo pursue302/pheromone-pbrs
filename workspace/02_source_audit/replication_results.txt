@@ -1,0 +1,142 @@
+Replication of the Paper’s Static Pheromone Experiment
+
+The main comparison did not reproduce the earlier learning reported for static shaping. The mean AIBS was 90.95 for fully frozen static PA, 86.99 for SARSA, and 81.57 for dynamic PA. Each method ran 100 times. Lower is better. The replication used the available author code and regenerated priors, so its result applies to those conditions.
+
+1. Replication conditions
+
+This study tests the static pheromone effect in Table 7. It uses the author's complete SARSA, HA, and PA learn() methods, with the original TD updates and without mixing, exploration feedback, or adaptive control. The main cohort uses 100 new seeds and 200 full episodes per run.
+
+The main environment ports the Gym v0.10.5 MountainCar step, reset, and seed implementations. The goal is x=.5, each reward is -1, observations are float64 with float32 bounds, and seeding uses the historical RandomState and hash. The paper does not identify its exact Gym version. Settings are alpha=.5/10, gamma=1, lambda=.9, 10x10 tiles, ten tilings, and rho=.99. All methods start with epsilon=.025 and multiply it by .99 each step as in the author's script.
+
+Static arms load tau and its original tile coder from an independently pretrained HA teacher using the author's two setters. Students start with zero Q and traces and empty history. They inherit neither teacher Q nor activation flags. The original initial and terminal potentials, cross-episode traces, and success checks are retained. Fully frozen PA adds one local dynamic check. The original static switch remains a separate control.
+
+2. Prior training and stability
+
+Prior | Pretraining episodes | Interactions | Stability criterion met | Mean length, last 100 episodes | Success, last 100 episodes
+historical_A | 1000 | 111259 | True | 104.01 | 100.0%
+historical_B | 1000 | 114426 | True | 108.79 | 100.0%
+historical_C | 1000 | 115362 | True | 109.11 | 100.0%
+paper_text_A | 1000 | 116190 | True | 107.59 | 100.0%
+
+The teacher runs for at least 1,000 and at most 2,000 episodes. Plateau checks occur every 200 episodes as specified in PROTOCOL.txt. Passing establishes empirical stability by the prespecified criterion. Teacher seeds were fixed before student results were known. The archive also retains a 200-episode snapshot and reports the cost of collecting the prior.
+
+3. Main cohort and Table 7
+
+ABS, AIBS, ATBS, and ATST use find_best_results from the author's PlotResultsM3D.py. ABS is min(last_steps). AIBS is the zero-based argmin. ATBS sums elapsed time only before the best episode. Time through the end of that episode is a different metric. SARSA and PA record actual steps minus one in last_steps.
+
+Method | Paper ABS | Replication ABS | Paper AIBS | Replication AIBS | Paper ATBS (s) | Replication ATBS (s) | Replication ATST (s)
+Author SARSA | 103.2 | 101.87 | 96.8 | 86.99 | 10.0 | 3.66 | 8.05
+Author dynamic PA | 102.2 | 103.98 | 89.0 | 81.57 | 15.0 | 7.22 | 15.30
+Fully frozen PA with mature prior | 101.4 | 103.04 | 75.0 | 90.95 | 14.0 | 7.04 | 13.95
+
+Method | Runs | Mean ABS ± author SEM | Mean AIBS ± author SEM | Mean student interactions | Final greedy original return | Final greedy success
+Author dynamic PA | 100 | 103.98 ± 0.91 | 81.57 ± 4.61 | 34029 | -920.05 | 9.4%
+Dynamic PA with matched tile coding | 100 | 100.78 ± 0.93 | 101.48 ± 5.05 | 34285 | -792.33 | 24.6%
+Author SARSA | 100 | 101.87 ± 0.73 | 86.99 ± 5.21 | 33116 | -885.86 | 13.8%
+SARSA with matched tile coding | 100 | 101.90 ± 0.83 | 99.30 ± 4.94 | 34185 | -844.18 | 19.0%
+Fully frozen PA with 200-episode prior | 100 | 104.77 ± 1.03 | 98.99 ± 4.88 | 35534 | -787.64 | 25.6%
+Original PA static switch | 100 | 101.49 ± 1.12 | 104.93 ± 5.51 | 34301 | -819.22 | 21.5%
+Fully frozen PA with mature prior | 100 | 103.04 ± 0.86 | 90.95 ± 4.79 | 35261 | -758.72 | 28.6%
+
+The public script's Interval is std/sqrt(n), reported here as SEM. Paired intervals use a separate 95% bootstrap. The curves are unsmoothed. Timings reflect the local hardware, eight processes, and equivalent tile-projection optimization. Final policy results use ten fixed starts with the author's act(eps=0). The best-trajectory metric separately describes training.
+
+4. Evidence for earlier learning with static shaping
+
+The main comparison did not reproduce the earlier learning reported for static shaping. The mean AIBS was 90.95 for fully frozen static PA, 86.99 for SARSA, and 81.57 for dynamic PA. Each method ran 100 times. Lower is better. The replication used the available author code and regenerated priors, so its result applies to those conditions.
+
+The 200-episode and mature priors from the same teacher yielded mean static AIBS values of 98.99 and 90.95. Use the paired table for estimates and uncertainty. An interval spanning zero leaves the direction unresolved.
+
+{
+  "conditional_prior": "historical_A",
+  "lower_mean_AIBS_than_both": false,
+  "no_worse_mean_ABS_than_both": false,
+  "AIBS_both_Holm_p_below05": false,
+  "numeric_reproduction_of_original_static_file": false
+}
+
+Each contrast subtracts the baseline from fully frozen static PA. Negative values favor the static arm. The two primary contrasts across ABS and AIBS receive a four-test Holm correction. The paired bootstrap intervals resample 100 student seeds conditional on prior A. Variation across priors is outside those intervals.
+
+Comparison | Metric | Mean difference | Paired 95% interval | Four-test Holm p
+static_frozen__minus__sarsa | ABS | +1.170 | [-1.15, 3.48] | 1.00000
+static_frozen__minus__sarsa | AIBS | +3.960 | [-8.9, 16.76] | 1.00000
+static_frozen__minus__dynamic | ABS | -0.940 | [-3.48, 1.53] | 1.00000
+static_frozen__minus__dynamic | AIBS | +9.380 | [-3.41, 22.03] | 0.61231
+
+5. Matched tile coding and prior sensitivity
+
+sarsa_same_tiles and dynamic_same_tiles use the teacher’s tile layout without loading its learned pheromone. These controls test whether the feature layout accounts for part of a static-prior advantage. The matched-coder contrasts are prespecified diagnostics with their own intervals.
+
+AIBS tracks each method’s own best trajectory, so the quality being timed can differ. Interpret AIBS alongside ABS, the intervals, and the complete learning curves.
+
+Same-coder comparison | ABS difference | AIBS difference | Paired AIBS 95% interval
+sarsa_same_tiles | +1.140 | -8.350 | [-21.85, 5.14]
+dynamic_same_tiles | +2.260 | -10.530 | [-24.03, 3.23]
+
+Independent prior | Student runs | Mean ABS | Mean AIBS | Final original return
+historical_A | 100 | 103.04 | 90.95 | -758.72
+historical_B | 30 | 104.07 | 95.27 | -966.33
+historical_C | 30 | 107.97 | 98.47 | -936.73
+
+B and C are two additional prespecified teachers with 30 student runs each. Their student seeds start at 22000, and the main A cohort starts at 20000. Differences between A and the other two cohorts may also reflect the student seed streams. There are three independent historical-environment priors in total.
+
+6. Sensitivity to differences between the paper and code
+
+The paper describes goal x=.6 and a +1 reward on arrival. The public MountainCar script calls default Gym, which uses goal x=.5 and reward -1 throughout. The paper_text control changes only the goal and terminal reward. It preserves the velocity-before-position update in the author's mc_model and historical Gym.
+
+Equation 38 uses rho*Pnext-Pold. The public PA TrueOnline branch uses (gamma*Pnext-Pold)/10. The equation control changes that expression alone, with no extra scaling. The main baseline remains fixed and all 20-seed sensitivity results are retained.
+
+Environment/formula | Method | Student runs | ABS | AIBS | Mean return, last 20 training episodes | Final greedy original return
+historical__eq38 | sarsa | 20 | 104.10 | 89.95 | -119.33 | -917.98
+historical__eq38 | dynamic | 20 | 108.70 | 68.80 | -154.56 | -965.00
+historical__eq38 | static | 20 | 124.65 | 89.30 | -185.69 | -716.23
+paper_text__source | sarsa | 20 | 105.55 | 77.90 | -120.33 | -1000.00
+paper_text__source | dynamic | 20 | 106.50 | 68.35 | -124.47 | -944.24
+paper_text__source | static | 20 | 116.10 | 91.60 | -135.51 | -799.68
+paper_text__eq38 | sarsa | 20 | 105.55 | 77.90 | -120.33 | -1000.00
+paper_text__eq38 | dynamic | 20 | 109.45 | 87.45 | -146.59 | -948.46
+paper_text__eq38 | static | 20 | 150.85 | 85.00 | -195.99 | -609.37
+
+7. Costs, sources, and integrity
+
+The formal cohort includes 920 student runs and four teacher runs, totaling 33,233,539 training interactions. Collecting prior A once costs 111,259 steps. Charge the full cost to a single cold-start task or report it separately amortized over 100 reuses. An earlier student best trajectory alone cannot establish a lower total cost.
+
+{
+  "source_hashes_match": true,
+  "all_200_complete": true,
+  "all_finite": true,
+  "author_metrics_exactly_recalculated": true,
+  "loaded_prior_and_coders_verified": true,
+  "deserialized_coder_hashes": {
+    "historical_A__e200": "735aa8f7a32f07d5661a01c01885a77a0947aed621eb4fdd531776907a6205b3",
+    "historical_A__mature": "735aa8f7a32f07d5661a01c01885a77a0947aed621eb4fdd531776907a6205b3",
+    "historical_B__e200": "afd88d97ad871cf5656b45893363f752298cf8625a7a9001bcb5c52f1c3741f6",
+    "historical_B__mature": "afd88d97ad871cf5656b45893363f752298cf8625a7a9001bcb5c52f1c3741f6",
+    "historical_C__e200": "f435e56743ce8c5c34199e4e6789e4075183e0047ac4939e7c19bf8142ddad6d",
+    "historical_C__mature": "f435e56743ce8c5c34199e4e6789e4075183e0047ac4939e7c19bf8142ddad6d",
+    "paper_text_A__e200": "e309bff092d3fdf60c12a6d671319dd5c9e415383d6e820ee7e0d657d6d9bd59",
+    "paper_text_A__mature": "e309bff092d3fdf60c12a6d671319dd5c9e415383d6e820ee7e0d657d6d9bd59"
+  },
+  "pickle_reencoding_byte_changes": [
+    "historical_A__e200",
+    "historical_A__mature",
+    "historical_B__e200",
+    "historical_B__mature",
+    "historical_C__e200",
+    "historical_C__mature",
+    "paper_text_A__e200",
+    "paper_text_A__mature"
+  ],
+  "coder_geometry_reconstructed_from_teacher_seed": true,
+  "frozen_versions_unchanged": true,
+  "all_rewards_verified": true,
+  "physical_student_steps": 32776302,
+  "physical_teacher_steps": 457237
+}
+
+The static pickle was absent from the pinned revision, its file history, and the releases checked. This study uses a regenerated prior and the public PA backward class. The original example currently selects a different APHARS model.
+
+Paper: https://link.springer.com/content/pdf/10.1007/s10732-019-09408-x
+Author code: https://github.com/SB-BISS/RLACOSarsaLambda/tree/95786b39b9ee8c5e004e71ccfa790304cbb3f684
+Historical environment: https://github.com/openai/gym/blob/v0.10.5/gym/envs/classic_control/mountain_car.py
+
+Records: results/runs, models, priors, and teachers. Sources: paper_author and gym_legacy. Changes: PA_*.patch. Protocol: PROTOCOL.txt. Author metrics: author_metrics.py. Full statistics: summary.json.

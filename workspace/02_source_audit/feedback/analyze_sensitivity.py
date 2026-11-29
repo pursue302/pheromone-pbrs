@@ -36,10 +36,10 @@ output=dict(status='exploratory strength check; same ten paired seeds; no indepe
             rows=rows,extra_training_steps=sum(json.loads((HERE/f/'manifest.json').read_text())['unique_training_steps']
                                              for f in ('sensitivity_025','sensitivity_4')))
 (HERE/'sensitivity_summary.json').write_text(json.dumps(output,indent=2),encoding='utf-8')
-lines=['反馈强度敏感性检查（探索性，不并入预设主检验）','任务 | 方法 | 强度 | 原始回报均值 | 相对动态基线的原始折扣回报差值及95%区间']
+lines=['Exploratory feedback-strength sensitivity, outside the prespecified primary tests','Task | Method | Strength | Mean original return | Original discounted return difference from the dynamic baseline and 95% interval']
 for r in rows:
     d=r['discounted_difference']
     lines.append(f'{r["scenario"]} | {r["method"]} | {r["gain"]} | {r["mean_original_return"]:.3f} | '
                  f'{d["mean"]:+.4f} [{d["ci95"][0]:+.4f}, {d["ci95"][1]:+.4f}]')
-(HERE/'sensitivity_report_zh.txt').write_text('\n'.join(lines),encoding='utf-8')
+(HERE/'sensitivity_report.txt').write_text('\n'.join(lines),encoding='utf-8')
 print('\n'.join(lines))

@@ -9,7 +9,7 @@
     "static_reset",
     "static_canonical"
   ],
-  "description": "四种修正消融，100种子，每次200完整回合",
+  "description": "Ablation of four implementation repairs: 100 seeds and 200 full episodes per run",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

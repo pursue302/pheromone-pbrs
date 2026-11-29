@@ -10,7 +10,7 @@ ROOT=HERE.parent
 
 def main():
     assert json.loads((HERE/'results/manifest.json').read_text())['status']=='complete'
-    assert (HERE/'summary.json').is_file() and (HERE/'复现结果.html').is_file()
+    assert (HERE/'summary.json').is_file() and (HERE/'replication_results.html').is_file()
     selected={}
     for p in HERE.rglob('*'):
         if not p.is_file():continue

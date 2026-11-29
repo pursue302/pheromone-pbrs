@@ -25,64 +25,64 @@ state_significant=sum(c['dynamic_feedback__minus__dynamic']['original_discounted
                       ['positive_after_holm'] for c in state['contrasts'].values())
 local=final_mc['contrasts']['dynamic_feedback__minus__dynamic']
 local_confirmed=local['mean']>0 and local['p_holm_four_comparisons']<.05
-local_sentence=('最终独立单任务验证支持强反馈改善动态基线，但不代表跨任务有效或已经证明独立创新。'
-                if local_confirmed else
-                '最终独立单任务验证也未充分确立强反馈优于动态基线；不能把探索性改善直接当成已确认创新。')
-lines=['基于 2019 年作者代码的探索反馈实验：结论与证据','',
-       '结论：固定强度1的跨任务实验没有稳定的最终回报优势。'+local_sentence,
-       '这不是证明所有探索反馈均无效；结论限定于本次机制、任务、预算和参数范围。','',
-       f'正式主实验：5 个任务、10 种方法、20 个配对种子，共 1,000 次训练。',
-       '主实验原始折扣回报：五项反馈对照的 95% 配对区间均包含零；'
-       f'Holm 校正后正向比较数 {primary_significant}/5。',
-       f'状态势稳健性检查：独立 10 个种子，正向主比较数 {state_significant}/5。',
-       f'含两档探索性强度检查及新种子验证，共 {total_runs:,} 次训练、{total_steps:,} 个环境交互步。',
-       '强度检查复用相同十个种子的动态基线；没有重复花费基线采样预算。',
-       '另有不混入正式统计的小样本试运行及数值检查。','',
-       '主实验最终原始回报均值（越高越好）',
-       '任务 | SARSA | 动态基线 | 动态+普通计数 | 动态+候选反馈']
+local_sentence=('The final single-task validation supports stronger feedback over the dynamic baseline on MountainCar. '
+                'Evidence for other tasks or an independent contribution remains open.' if local_confirmed else
+                'The final single-task validation leaves the advantage of stronger feedback over the dynamic baseline unresolved.')
+lines=['Exploration Feedback Based on the 2019 Implementation: Findings and Evidence','',
+       'At strength 1, the cross-task study found no consistent advantage in final return. '+local_sentence,
+       'These findings apply to the mechanisms, tasks, budgets, and parameter range tested.','',
+       'Main study: five tasks, ten methods, and 20 paired seeds, for 1,000 training runs.',
+       'The five 95% paired intervals for differences in original discounted return all include zero. '
+       f'{primary_significant}/5 comparisons favored feedback after Holm correction.',
+       f'The state-potential robustness check used ten independent seeds and had {state_significant}/5 positive primary comparisons.',
+       f'Including two exploratory strength settings and fresh-seed validation gives {total_runs:,} training runs and {total_steps:,} environment steps.',
+       'The strength analysis reused the dynamic baseline on the same ten seeds and counted its training budget once.',
+       'Small pilot runs and numerical checks are separate from the formal statistics.','',
+       'Main study mean final original return (higher is better)',
+       'Task | SARSA | Dynamic baseline | Dynamic + ordinary counts | Dynamic + proposed feedback']
 for scenario,methods in primary['methods'].items():
     values=[methods[m]['original_return']['mean'] for m in
             ('sarsa','dynamic','dynamic_count','dynamic_feedback')]
     lines.append(scenario+' | '+' | '.join(f'{v:.3f}' for v in values))
-lines += ['', '具体发现与解释',
-    '1. 覆盖增加与策略收益脱节。Mountain Car 中候选反馈平均多访问约 26.9 个离散状态动作格，'
-    '但最终原始回报从 -277.84 变为 -310.84。覆盖指标不能替代原始奖励。',
-    '2. 候选机制没有稳定的动态特异性证据：动态/固定交互差值的区间不能排除零，'
-    '也没有稳定证明收益超出同样采样反馈对普通 SARSA 的帮助。',
-    '3. 主实验中普通 SARSA 的最终原始回报均值在五个任务里都高于动态+候选反馈。'
-    '修补动态方法后略有局部改善，也不能忽略这个更简单的基线。',
-    '4. 均匀信息素时门控反馈为零，所以它无法帮助发现首次成功轨迹；它只能在已有信息素差异后介入。',
-    '5. 信息素集中可能意味着正确利用，也可能意味着错误锁定；当前集中度门控没有可靠区分二者。'
-    '这是设计限制，不是由本实验单独证明的失败中介机制。',
-    '', '探索性强度检查（各强度十个相同种子，未经独立确认）']
+lines += ['', 'Findings and interpretation',
+    '1. Coverage and policy performance diverged. On MountainCar, feedback visited about 26.9 additional discrete state-action bins on average. '
+    'Mean final original return fell from -277.84 to -310.84.',
+    '2. The dynamic-versus-fixed interaction intervals include zero. '
+    'Evidence that feedback benefits the dynamic method more than it benefits plain SARSA remains inconclusive.',
+    '3. Plain SARSA had a higher mean final original return than dynamic pheromone with the proposed feedback on all five tasks. '
+    'This comparison still matters when a particular addition improves the dynamic baseline locally.',
+    '4. With uniform pheromone, the gate gives zero feedback. It becomes active only after pheromone values differ, so it cannot help find the first success.',
+    '5. Concentration can reflect effective exploitation or premature lock-in. The gate does not reliably distinguish them. '
+    'This is a design limitation. The experiment did not isolate it as a causal mechanism.',
+    '', 'Exploratory strength checks (ten shared seeds per strength, without independent confirmation)']
 for gain in (.25,1.,4.):
     subset=[r for r in sensitivity['rows'] if r['gain']==gain and r['method']=='dynamic_feedback']
     lines.append('gain='+str(gain)+': '+ '; '.join(
-        f'{r["scenario"]} 差值 {r["discounted_difference"]["mean"]:+.3f}, CI {r["discounted_difference"]["ci95"]}'
+        f'{r["scenario"]} difference {r["discounted_difference"]["mean"]:+.3f}, CI {r["discounted_difference"]["ci95"]}'
         for r in subset))
-lines += ['', '状态势版本的学习速度（次要指标，区间未做多重校正）']
+lines += ['', 'Learning speed with state potentials (secondary outcome, intervals unadjusted)']
 for scenario,contrasts in state['contrasts'].items():
     d=contrasts['dynamic_feedback__minus__dynamic']['auc_original_return']
-    lines.append(f'{scenario}: AUC 差值 {d["mean"]:+.3f}, 95% CI {d["ci95"]}')
-lines += ['', '选定强度的全新种子验证（Mountain Car，10 个全新种子）',
-          (HERE/'fresh_followup_zh.txt').read_text(encoding='utf-8'),
-          '', '最终独立验证（Mountain Car，另外20个全新种子）',
-          (HERE/'final_mc_report_zh.txt').read_text(encoding='utf-8'),
-          '', '来源与限制',
-    '算法基于作者公开的 PAApproximatedSarsaLambdaAgent；实际复用上游全局更新，'
-    '数值核对上游一条完整轨迹的权重、资格迹和局部更新。代码兼容修改见 PYTHON3_PORT.patch。',
-    '主实验保留动作相关势；状态势检查只改变聚合方式，差异见 STATE_POTENTIAL.patch。',
-    '共同修正、持续探索率、任务奖励、冻结定义均已记录。不能称为论文表 7 的原样复现，'
-    '也没有证明论文结果由覆盖不足或某个源码细节导致。',
-    '没有做独立的覆盖中介干预或相同数据的势质量回放，故不把覆盖变化解释成已验证的因果链。',
-    '不同任务的回报尺度不同；不把它们直接平均来制造总体优势。',
-    '所有训练源码哈希已与各组 manifest 核对一致；图表已检查，固定组信息素变动为零。',
-    '', '对课程项目的判断',
-    '可以把本次工作写成一项有对照和边界分析的研究；贡献表述必须限定到实际得到支持的任务、指标与强度，'
-    '不能宣称探索反馈普遍修复了动态塑形。',
-    '后续若继续设计，应让反馈判断原始回报是否停滞、势评分是否可靠；'
-    '不能仅因为某个分支少访问、信息素集中，就假定增加探索会改善策略。']
-(HERE/'findings_zh.txt').write_text('\n'.join(lines),encoding='utf-8')
+    lines.append(f'{scenario}: AUC difference {d["mean"]:+.3f}, 95% CI {d["ci95"]}')
+lines += ['', 'Fresh-seed validation of the selected strength (MountainCar, ten new seeds)',
+          (HERE/'fresh_followup.txt').read_text(encoding='utf-8'),
+          '', 'Final independent validation (MountainCar, twenty additional seeds)',
+          (HERE/'final_mc_report.txt').read_text(encoding='utf-8'),
+          '', 'Sources and limitations',
+    'The implementation builds on PAApproximatedSarsaLambdaAgent and reuses the upstream global update. '
+    'A full-trajectory numerical check compares weights, eligibility traces, and local updates. See PYTHON3_PORT.patch for compatibility changes.',
+    'The main experiment uses the action-dependent potential. The state-potential check changes only how the scores are aggregated. See STATE_POTENTIAL.patch.',
+    'The protocols record the shared repairs, continuing exploration rate, task rewards, and freeze definition. '
+    'The comparison extends the original work and leaves the causes of its Table 7 results open.',
+    'We did not intervene on coverage or replay potential quality on identical data. Coverage differences therefore remain observational.',
+    'Returns are reported by task because their scales differ.',
+    'Training source digests matched the cohort manifests. Figures were checked and the frozen groups showed zero pheromone change.',
+    '', 'Conclusions for the course project',
+    'The project provides controlled comparisons and identifies where the evidence applies, by task, outcome, and feedback strength. '
+    'The evidence does not support a general repair of dynamic shaping through exploration feedback.',
+    'Future feedback designs could test whether original return has plateaued and whether the potential scores are reliable. '
+    'Low visitation or high pheromone concentration alone is insufficient evidence that more exploration will improve the policy.']
+(HERE/'findings.txt').write_text('\n'.join(lines),encoding='utf-8')
 (HERE/'completion_audit.json').write_text(json.dumps(dict(total_confirmatory_and_sensitivity_runs=total_runs,
     total_training_steps=total_steps,primary_positive_after_holm=primary_significant,
     state_positive_after_holm=state_significant,training_source_hashes_match=True,

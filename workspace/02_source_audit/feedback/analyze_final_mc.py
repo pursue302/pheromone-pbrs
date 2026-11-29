@@ -44,16 +44,16 @@ for key,p in zip(keys,adjusted):
 summary['training_steps']=sum(json.loads((HERE/f/'manifest.json').read_text())['unique_training_steps']
                                for f in ('final_mc_feedback4','final_mc_count025'))
 (HERE/'final_mc_summary.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
-lines=['Mountain Car 最终独立验证：固定二十个全新种子',
-       '种子 4000--4019；每种方法 60,000 训练步。反馈强度4，普通计数强度.25。',
-       '没有把前面的试运行、强度选择或十种子验证混进统计。该单任务验证不能代替跨任务结论。','',
-       '方法 | 原始回报均值 | 成功率 | 原始回报AUC']
+lines=['Final independent MountainCar validation: twenty prespecified fresh seeds',
+       'Seeds 4000–4019, with 60,000 training steps per method. Feedback strength is 4 and ordinary count strength is .25.',
+       'This MountainCar analysis uses a fresh cohort. The earlier pilot, strength selection, and ten-seed validation are reported separately.','',
+       'Method | Mean original return | Success rate | Original return AUC']
 for key,m in summary['methods'].items():
     lines.append(f'{key} | {m["original_return"]:.3f} | {m["success_rate"]:.3f} | {m["auc_original_return"]:.3f}')
-lines += ['', '配对原始回报差值（gamma=1）；区间是点区间，检验做四项 Holm 校正']
+lines += ['', 'Paired original return differences (gamma=1). Intervals are pointwise and tests use a four-comparison Holm correction.']
 for key,d in summary['contrasts'].items():
     lines.append(f'{key}: {d["mean"]:+.3f}, 95% CI {d["ci95"]}, Holm p={d["p_holm_four_comparisons"]:.5f}')
-(HERE/'final_mc_report_zh.txt').write_text('\n'.join(lines),encoding='utf-8')
+(HERE/'final_mc_report.txt').write_text('\n'.join(lines),encoding='utf-8')
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt

@@ -20,7 +20,7 @@
     "gate_scale003",
     "gate_scale030"
   ],
-  "description": "最新补充验证：20新种子×3地图×10方法，共600运行",
+  "description": "Independent validation: 20 new seeds, three maps, and ten methods for 600 runs",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

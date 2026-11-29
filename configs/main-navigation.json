@@ -21,7 +21,7 @@
     "mc_dynamic",
     "manhattan"
   ],
-  "description": "三类网格主确认：各30种子、11方法、30000交互",
+  "description": "Main confirmation across three grid tasks: 30 seeds per task, 11 methods, and 30,000 interactions per method and seed",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

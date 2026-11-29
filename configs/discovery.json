@@ -24,7 +24,7 @@
     "velocity_shift",
     "manhattan"
   ],
-  "description": "8种子初筛；完整保留成功及失败变体",
+  "description": "Eight-seed screening, with every variant and its results retained",
   "parameters": {
     "scale": 0.1,
     "beta": 0.5,

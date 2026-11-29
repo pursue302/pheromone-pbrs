@@ -144,15 +144,15 @@ def analyze(out, plots=True):
         with (out/'paired_comparisons.csv').open('w',newline='',encoding='utf-8-sig') as f:
             writer=csv.DictWriter(f,fieldnames=list(flat[0]));writer.writeheader();writer.writerows(flat)
     state_only = manifest.get('potential_variant') == 'state_mean'
-    lines = ['2019 年作者代码探索反馈实验：正式结果' + ('（状态势稳健性检查）' if state_only else '（作者动作势版本）'),
-             '这是作者算法的受控移植和扩展，不是论文表 7 的数值复现。',
-             f'种子数：{len(seeds)}；任务数：{len(manifest["scenarios"])}；方法数：{len(manifest["methods"])}。',
-             f'全部训练交互：{manifest["unique_training_steps"]:,}；含冻结前的采集阶段。',
-             '主指标：最终部署策略的原始折扣回报。探索加分不进入奖励评价。',
-             '95% 区间是种子配对差值的 bootstrap 区间，未经多重比较校正；主检验另给五任务 Holm 校正 p 值。',
-             'AUC 为检查点原始回报曲线按环境步数积分后除以预算；尾部均值是最后三个检查点的补充指标。','']
+    lines = ['Exploration Feedback Study Based on the 2019 Implementation' +
+             (' (State-Potential Robustness Check)' if state_only else ' (Original Action-Dependent Potential)'),
+             f'Seeds: {len(seeds)}. Tasks: {len(manifest["scenarios"])}. Methods: {len(manifest["methods"])}.',
+             f'Total training interactions: {manifest["unique_training_steps"]:,}, including collection before freezing.',
+             'Primary outcome: final deployed policy original discounted return, excluding exploration bonuses.',
+             'The 95% intervals bootstrap paired seed differences and are unadjusted. Primary tests report Holm p-values across five tasks.',
+             'AUC integrates checkpoint original return over environment steps and divides by the budget. The tail mean uses the last three checkpoints.','']
     for scenario in manifest['scenarios']:
-        lines += [LABELS[scenario], '方法 | 最终原始回报 | 最终原始折扣回报 | 成功率 | 回报 AUC']
+        lines += [LABELS[scenario], 'Method | Final original return | Final original discounted return | Success rate | Return AUC']
         for method in manifest['methods']:
             m=summary['methods'][scenario][method]
             lines.append(f'{method} | {m["original_return"]["mean"]:.3f} | '
@@ -162,21 +162,21 @@ def analyze(out, plots=True):
         if c:
             for metric in ('original_discounted_return','auc_original_return','visited_state_actions'):
                 d=c[metric]
-                lines.append(f'反馈减动态基线，{metric}: {d["mean"]:+.4f}, 95% CI '
+                lines.append(f'Feedback minus the dynamic baseline, {metric}: {d["mean"]:+.4f}, 95% CI '
                              f'[{d["ci95"][0]:+.4f}, {d["ci95"][1]:+.4f}]')
-            lines.append(f'主检验 Holm p={c["original_discounted_return"]["p_holm_five_scenarios"]:.5f}')
+            lines.append(f'Primary Holm p={c["original_discounted_return"]["p_holm_five_scenarios"]:.5f}')
         for name in ('dynamic_specificity','extra_over_sampling_only'):
             if name in summary['contrasts'][scenario]:
                 d=summary['contrasts'][scenario][name]['original_discounted_return']
-                lines.append(f'{name} 原始折扣回报交互差值: {d["mean"]:+.4f}, 95% CI {d["ci95"]}')
+                lines.append(f'{name} interaction in original discounted return: {d["mean"]:+.4f}, 95% CI {d["ci95"]}')
         lines.append('')
-    lines += ['数值核对：'+json.dumps(summary['audits'],ensure_ascii=False), '',
-              '解释边界：覆盖率上升不能直接等同于原始回报改善；未做中介干预，不能把相关变化当成因果机制证明。',
-              ('本组使用动作信息素均值形成状态势；与作者动作势结果单独统计。' if state_only else
-               '本组保留作者的动作相关势评分；不能据此宣称适用状态 PBRS 的最优策略不变定理。'),
-              '冻结对照保留原 Q，并把全部预热交互计入预算；它不是另行预训练后重置 Q 的静态迁移实验。',
-              '参数、共同修正、环境差异和对照定义见 EXPERIMENT_PROTOCOL.txt。']
-    (out/'report_zh.txt').write_text('\n'.join(lines),encoding='utf-8')
+    lines += ['Numerical checks: '+json.dumps(summary['audits'],ensure_ascii=False), '',
+              'This experiment is a controlled port and extension of the author algorithm. The coverage analysis is observational, so an increase does not establish a causal improvement in original return.',
+              ('This cohort averages action pheromone to form a state potential. Its statistics are separate from the action-potential study.' if state_only else
+               'This cohort uses the original action-dependent potential score. State-based PBRS policy invariance requires a separate argument here.'),
+              'The frozen control keeps learned Q and charges all warm-up interactions to the budget. Static transfer with a separately trained prior and reset Q is a different protocol.',
+              'See EXPERIMENT_PROTOCOL.txt for parameters, common repairs, environment differences, and control definitions.']
+    (out/'report.txt').write_text('\n'.join(lines),encoding='utf-8')
     if plots:
         render(out,summary,index,seeds)
     for scenario,stat in primary:
