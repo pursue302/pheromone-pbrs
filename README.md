@@ -11,11 +11,11 @@ CS4620J Reinforcement Learning — Final Research Project
 | `03_controlled_study/` | Return-Gate development, four-task comparisons and memory controls. |
 | `04_navigation_validation/` | Independent navigation validation, analysis and paper production. |
 | [`05_pointmaze_medium/`](workspace/05_pointmaze_medium/README.md) | MuJoCo PointMaze Medium experiment, reproduction commands, and results. |
-| [`06_antmaze/`](workspace/06_antmaze/README.md) | Native continuous-action AntMaze experiment and paired SAC comparisons. |
+| [`06_antmaze/`](workspace/06_antmaze/README.md) | AntMaze Medium and Large experiments on planning-time and training-only pheromone shaping, with transfer to generated layouts. |
 | `environments/` | Course GridWorld, navigation wrappers and historical MountainCar dynamics. |
 | `policies/` | Shared SARSA updates, action selection, evaluation and compatible author policies. |
 
-Use `python run.py list` for experiment configurations. The released report is in `paper/report.pdf`. Original provenance records refer to the layout in the offline evidence archive.
+Use `python run.py list` for experiment configurations. The released report is in `paper/report.pdf`. The later AntMaze extension has its own protocol, results, and reproduction commands in workspace experiment 06. Original provenance records refer to the layout in the offline evidence archive.
 
 ## Abstract
 

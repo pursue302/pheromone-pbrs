@@ -1,0 +1,16 @@
+{
+  "criterion": "all first three BFS route cells visited by >=2 distinct successful teacher trajectories",
+  "fallback": [
+    "unshaped",
+    "posture"
+  ],
+  "seeds": [
+    211,
+    212,
+    213,
+    214
+  ],
+  "bank": 38100000,
+  "evaluation": "all unused start cells >=60% map depth, one reset per seed/cell",
+  "weight": 30
+}

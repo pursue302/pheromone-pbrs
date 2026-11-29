@@ -25,6 +25,16 @@ tests, including the state-only and strength controls. analyze_validation.py
 computes paired statistics. Each experiment owns its plot_*.py modules.
 paper/snapshot_data.py assembles the paper inputs; paper/build.py handles publication.
 
+05_pointmaze_medium/ runs the continuous-state PointMaze Medium study.
+
+06_antmaze/run_complex.py replays the AntMaze Medium and Large protocols,
+including candidate planning, SARSA attribution, training-reward-only
+learning, and transfer to generated layouts. complex_study.py owns the
+simulator and spatial field; complex_transfer.py owns the waypoint-local
+segment field. complex_analysis.py, complex_diagnostics.py and
+complex_figures.py read frozen records in data/ and write to runs/antmaze/.
+legacy_u_maze/ preserves the earlier SAC experiment and its records.
+
 environments/gridworld.py and navigation.py provide grid dynamics and wrappers.
 environments/historical.py and gym_legacy/ provide historical MountainCar.
 policies/sarsa.py supplies action selection, value evaluation and trace updates.
@@ -32,4 +42,4 @@ policies/author_port/ and paper_author/ preserve compatible author policies.
 
 The public paper source, figures, tables and final PDF are in paper/.
 Historical hashes and archive inventories refer to the original sources.
-Raw per-seed records, models and teacher priors are in the offline archive.
+The offline archive holds the released paper's raw records, models and teacher priors.

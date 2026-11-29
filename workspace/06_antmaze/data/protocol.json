@@ -1,0 +1,12 @@
+{
+  "deadline_local": "2026-11-29T18:30:45+08:00",
+  "primary": "Far-start original goal successes, paired by training seed and test reset",
+  "secondary": "Original discounted return using gamma .99; middle-start success; training and inference work",
+  "primary_comparator": "Same map, candidate torques, local target, 12 candidate trajectories and environment resets; no pheromone",
+  "development": {"seeds": [11,12,13], "evaluation_per_tier": 4, "strengths": [4,12,30,64]},
+  "locked_confirmation": {"seeds": [31,32,33,34,35,36,37,38,39,40,41,42], "evaluation_per_tier": 8},
+  "training_steps_per_tier": 1000,
+  "planning_baseline": "Common local shortest-path waypoint and locally simulated movement. No value learning in the first ranking-only test.",
+  "scope": "Two fixed start cells and one goal per layout; held-out resets diversify robot and goal perturbations. This does not cover every start in a layout.",
+  "decision": "Retain negative results. Plan-only gains must be distinguished from reward changes during policy training."
+}

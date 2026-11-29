@@ -87,7 +87,7 @@ def verify(args):
             raise RuntimeError('\n'.join(errors[:30]))
         print(json.dumps(dict(status='verified',files=checked,
             mode='fast' if args.fast else 'full_sha256',artifact_type='source_repository',
-            note='Frozen raw training records and models are distributed separately.'),indent=2))
+            note='Frozen raw training records and models for the paper are distributed separately.'),indent=2))
         return
     inventory = read_json(ROOT / 'docs/INVENTORY.json')
     counts = {

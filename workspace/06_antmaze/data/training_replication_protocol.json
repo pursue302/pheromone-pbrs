@@ -1,0 +1,21 @@
+{
+  "seeds": [
+    231,
+    232,
+    233,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242
+  ],
+  "bank": 43100000,
+  "test_episodes": 6,
+  "budget": 2000,
+  "primary": "per-map far success for gate vs none with zero deployment potential",
+  "trigger": "follow-up after observing first Medium training-only confirmation batch"
+}
