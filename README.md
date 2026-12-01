@@ -69,6 +69,8 @@ Bromuri [\[7\]](#ref-bromuri2019) reports earlier discovery of the best training
 
 Müller and Kudenko [\[8\]](#ref-muller2025) studies how potential scale and shift interact with rewards and initial Q-values. Its MountainCar experiments use DQN, $`\gamma=0.99`$, a 200-step cap, and exponential velocity potentials. We transfer only simple velocity heuristics into our SARSA setting. In particular, adding one to a linear velocity potential is not that paper’s reward-bias parameter, whose potential shift is $`b/(\gamma-1)`$. Cross-paper raw scores are not a common-protocol ranking.
 
+Prior work already compares advice at reward-update and action-selection time. Knox and Stone compared ways to integrate a learned human-feedback signal, including reward shaping and direct action biasing ([Knox and Stone, 2011](#ref-knox)). Behboudian and colleagues studied explicit policy guidance and the conditions needed for policy invariance ([Behboudian et al., 2022](#ref-explicit)). Bromuri is the closest pheromone precedent: its heuristic can influence action selection directly, and its MountainCar study also tests static and dynamic pheromone reward shaping ([Bromuri, 2019](#ref-bromuri2019)). These precedents motivate a narrower hypothesis: under a fixed lookahead budget, a trajectory potential can rank simulated endpoints usefully even when SARSA fails to exploit it through training rewards alone.
+
 ## Trajectory-Return Potentials
 
 ### A trajectory-level memory
@@ -281,6 +283,8 @@ We indexed experience by distance and velocity toward the next waypoint. Reachin
 | Posture alone | 26/30 | 27/30 |
 All three pheromone arms improved mean original discounted return on each map. All arms reached 30/30 on middle starts, leaving little room for a success gain. Posture was a strong competing explanation, especially on Large. On previously unused Medium starts the spatial prior reduced successes from 199/272 to 167/272. A post-hoc split found 63/64 versus 47/64 successes on well-covered routes but 104/208 versus 152/208 elsewhere. Longer routes offer room for improvement; relevant demonstration coverage limits transfer.
 
+Our contribution is a paired test of that hypothesis in continuous AntMaze control and a test of its boundary across starts. On Medium, all eight paired seeds improved over unshaped control with planning-only guidance and all eight declined with training-only shaping. A terminal-aware variant using the same shaping coefficient at both placements reproduced the ordering (46/48 planning, 27/48 unshaped, 13/48 training). On previously unused starts, a post-hoc coverage split localized the reversal in success: guidance helped on well-covered routes and hurt elsewhere. These findings concern finite-budget performance with access to a simulator; deployment-time guidance has no general policy-invariance guarantee.
+
 ## Discussion
 
 The evidence supports a concrete automatic potential constructor and a useful diagnosis of pheromone shaping. It also narrows the initial mechanistic explanation. Across fresh seeds, the complete return-based mechanism improves source-style raw baselines in deterministic navigation, but the simpler state-only alternatives achieve similar or better means. Accordingly, the experiment does not identify return calibration, quality weighting, or the local gate as individually necessary components.
@@ -318,3 +322,7 @@ Our experiments began with mixed returns from training-time PBRS. Revising the m
 9. <a id="ref-authorcode"></a>SB-BISS / Stefano Bromuri. RLACOSarsaLambda: Released implementation. Fixed commit `95786b39b9ee8c5e004e71ccfa790304cbb3f684`, 2019. [`github.com/SB-BISS/RLACOSarsaLambda`](https://github.com/SB-BISS/RLACOSarsaLambda/tree/95786b39b9ee8c5e004e71ccfa790304cbb3f684).
 
 10. <a id="ref-gymcode"></a>OpenAI. Gym MountainCar environment, version 0.10.5. [`github.com/openai/gym`](https://github.com/openai/gym/blob/v0.10.5/gym/envs/classic_control/mountain_car.py), 2018.
+
+11. <a id="ref-knox"></a>W. Bradley Knox and Peter Stone. Augmenting Reinforcement Learning with Human Feedback. 2011. <https://www.cs.utexas.edu/~pstone/Papers/bib2html-links/ICML_IL11-knox.pdf>.
+
+12. <a id="ref-explicit"></a>Paniz Behboudian, Yash Satsangi, Matthew E. Taylor, Anna Harutyunyan, and Michael Bowling. Policy invariant explicit shaping: an efficient alternative to reward shaping. Neural Computing and Applications, 34, 1673--1686, 2022. <https://doi.org/10.1007/s00521-021-06259-1>.
