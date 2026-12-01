@@ -38,7 +38,7 @@
 \raggedbottom
 \maketitle
 \begin{abstract}
-Can a robot reuse successful route segments to choose its next action? We learn pheromone-inspired potentials from trajectories and compare their use in training rewards and short-horizon planning. Earlier navigation experiments establish the importance of representation and matched memory controls. On fixed far starts in AntMaze Medium and Large, adding a spatial potential to the same planner raised success from 34/96 and 27/96 to 91/96 on each map. A local representation transferred from three Medium demonstrations to Large. Posture alone was competitive, and spatial guidance reduced success on previously unseen starts with poor demonstration coverage.
+We initially used pheromone potentials to shape training rewards. From MountainCar to grid navigation and continuous maze control, the gains were uneven: deterministic navigation improved over raw pheromone controls, but stronger baselines narrowed the advantage and adaptive mixing did not consistently help. We therefore reconsidered where trajectory experience enters the controller. On AntMaze Medium, with the same SARSA controller and eight paired seeds, unshaped control reached the far goal in 25/48 trials, training-only shaping in 7/48, and decision-time guidance in 48/48. In a separate fixed-start study, using a potential to rank simulated actions raised success from 34/96 to 91/96 on Medium and from 27/96 to 91/96 on Large. Gains depended on demonstration coverage, and posture alone was competitive.
 \end{abstract}
 
 \section{Introduction}
@@ -47,18 +47,11 @@ Reward shaping offers additional feedback during reinforcement learning (RL), bu
 
 Automatically constructing potentials from experience is therefore an important design problem. Pheromone-inspired methods summarize trajectories through deposition and evaporation. Bromuri's released framework combines such heuristics with approximated SARSA and also examines their use for reward shaping \citep{bromuri2019,authorcode}. A concentration score, however, is not an estimate of remaining task return. Its magnitude can reflect visitation, repeated reinforcement of earlier paths, and the representation used to compare actions.
 
-We investigate a focused question: \emph{under a matched interaction budget and learner, can a state potential constructed from empirical trajectory returns improve original-task performance relative to directly using pheromone concentration?} A secondary question asks whether adaptive static--dynamic mixing adds value after history retention and potential representation are controlled.
+Our first hypothesis concerned the content of the potential: could quality-weighted remaining return and a locally weighted mixture of frozen and online memory improve on pheromone concentration? The experiments below progressively challenged that hypothesis. Resetting eligibility traces explained much of the MountainCar recovery. In navigation, better representation helped against raw pheromone baselines, but mixing seldom established a distinct advantage.
 
-We implement a return-calibrated construction, termed \gate: successful trajectories contribute quality-weighted remaining returns; repeated visits within a trajectory contribute only once per state bin; an early memory is retained while an online memory is introduced through a local count gate. This is a concrete combination of established ideas, not a new PBRS invariance theorem or a claim that Monte Carlo estimation or pheromone learning is new.
+Continuous control exposed a further limitation. In our earlier U-Maze experiment, four SAC variants including the sparse baseline each finished with zero successes in 48 evaluations at each of the middle and far starts. That floor could reflect difficulty controlling the ant as well as difficulty using the potential. We therefore gave all comparison arms the same waypoint controller and physical lookahead, and asked a different question: could the very signal that was difficult to absorb through reward updates help discriminate between immediately available actions?
 
-The experimental sequence is deliberately diagnostic. We first check the released learning loop, then evaluate shaping on the repaired common learner. An initial study motivates a fresh navigation validation and representation controls, with protocol and comparisons fixed before the fresh outcomes. The initial hypothesis that mixing consistently outperforms its components is not supported. The later validation confirms improvements over source-style raw scores in two deterministic tasks, but also finds that a simpler state-only score is sufficient to obtain similar performance.
-
-Our contributions are:
-\begin{itemize}
- \item A fully specified trajectory-return potential and memory-update mechanism, using real interactions without shortest-path labels or optimal-value supervision.
- \item A minimal-change source-code control that separates a large implementation effect from the smaller shaping effects.
- \item Independent-seed validation, representation controls, and matched-history baselines that bound the evidence for calibration and dynamic mixing, including non-replicating and negative results.
-\end{itemize}
+This design separates two changes. The shared planner made the task tractable for the baseline. Within that controller we compared training-reward shaping with scoring candidate endpoints at decision time. We then tested whether a waypoint-relative representation could reuse short demonstrations on a longer route and examined where spatial guidance broke down.
 
 \section{Background and Related Work}
 \subsection{Original return and PBRS}
@@ -283,7 +276,7 @@ Related work provides interpretation rather than an algorithm leaderboard. Dynam
 
 \FloatBarrier
 \section{Conclusion}
-Successful segments can supply a reusable decision-time prior. With matched planning budgets, that prior improved goal reaching on fixed long routes, and a waypoint-relative representation transferred across layouts. Static memory performed best on Large and adaptive mixing on Medium. Results from training-only shaping, posture controls and unseen starts limit attribution: learning a policy from shaped rewards and consulting a prior during deployment are distinct outcomes.
+Our experiments began with mixed returns from training-time PBRS. Revising the memory improved some comparisons, but did not yield a consistently better learner across tasks. The clearest gain came after changing when the controller consulted the potential. Successful segments can supply a reusable decision-time prior. With matched planning budgets, that prior improved goal reaching on fixed long routes, and a waypoint-relative representation transferred across layouts. Static memory performed best on Large and adaptive mixing on Medium. Results from training-only shaping, posture controls and unseen starts limit attribution: learning a policy from shaped rewards and consulting a prior during deployment are distinct outcomes.
 
 \paragraph{Reproducibility and tool use.}
 The accompanying source package contains frozen protocols, seeds, run records, models, generator diffs, statistical scripts, and Python code producing all figures and tables. It identifies the released source commit and retains its attribution. The original 3,660-run series and the 600 fresh runs remain separate. AI-assisted tools were used for implementation, analysis and drafting; the numerical claims are linked to executable scripts and saved records.
