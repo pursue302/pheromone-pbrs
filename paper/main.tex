@@ -9,7 +9,7 @@
 \usepackage{placeins}
 \usepackage{balance}
 \usepackage{hyperref}
-\hypersetup{colorlinks=true,citecolor=blue!45!black,linkcolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Pheromone-Inspired Reward Shaping: Return Calibration, Representation, and Memory Retention}}
+\hypersetup{colorlinks=true,citecolor=blue!45!black,linkcolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Pheromone Potentials for Navigation: Learning from Successful Route Segments}}
 \setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=3pt}
 \setlength{\parindent}{1em}
 \setlength{\parskip}{0pt}
@@ -30,7 +30,7 @@
 \makeatletter
 \newcommand{\tableinput}[1]{\@@input #1 }
 \makeatother
-\title{\vspace{-1.0em}\Large\bfseries Pheromone-Inspired Reward Shaping:\\Return Calibration, Representation, and Memory Retention\vspace{-0.3em}}
+\title{\vspace{-1.0em}\Large\bfseries Pheromone Potentials for Navigation:\\Learning from Successful Route Segments\vspace{-0.3em}}
 % Author information intentionally left blank at the team's request.
 \author{}
 \date{\small CS4620J Reinforcement Learning -- Final Research Project\vspace{-1.0em}}
@@ -38,10 +38,11 @@
 \raggedbottom
 \maketitle
 \begin{abstract}
-We study how trajectory experience should be converted into potential-based reward shaping while evaluating the original task objective. Inspired by pheromone-based heuristics, we construct state potentials from quality-weighted trajectory returns, normalize their accumulation, and combine frozen early experience with online memory through a local evidence gate. A source-code control first identifies cross-episode eligibility traces as a major cause of unreliable final policies: resetting traces alone raises MountainCar evaluation success from 13.8\% to 99.8\% across 100 seeds. We then separate this implementation repair from the shaping contribution. In a fresh, prespecified validation with 20 training seeds per navigation task, the proposed mechanism improves original returns over raw pheromone baselines in U-detour and four-room navigation; all four comparisons survive Holm correction. The advantage does not replicate in stochastic navigation. Simple state-only pheromone controls achieve comparable performance, while stronger dynamic and Monte Carlo controls provide no evidence of an additional mixing benefit. An exact tempting-reward diagnostic separately verifies the role of the potential-difference safeguard. Our contribution is a reproducible shaping construction and a controlled account of when representation, experience retention, and implementation details can dominate apparent algorithmic gains.
+Can a robot reuse successful route segments to choose its next action? We learn pheromone-inspired potentials from trajectories and compare their use in training rewards and short-horizon planning. Earlier navigation experiments establish the importance of representation and matched memory controls. On fixed far starts in AntMaze Medium and Large, adding a spatial potential to the same planner raised success from 34/96 and 27/96 to 91/96 on each map. A local representation transferred from three Medium demonstrations to Large. Posture alone was competitive, and spatial guidance reduced success on previously unseen starts with poor demonstration coverage.
 \end{abstract}
 
 \section{Introduction}
+A successful route can teach a controller how to approach the next turn. We ask how to encode this experience, where to use it, and how far it transfers. We first establish the behavior of trajectory-return potentials in simpler tasks, then test these questions in eight-actuator AntMaze.
 Reward shaping offers additional feedback during reinforcement learning (RL), but its practical purpose is to improve performance on the original task. A high shaped return can instead reflect repeated collection of an auxiliary bonus. Potential-based reward shaping (PBRS) addresses objective preservation through a discounted potential difference \citep{ng1999}; it does not make an arbitrary heuristic informative or guarantee faster finite-budget learning.
 
 Automatically constructing potentials from experience is therefore an important design problem. Pheromone-inspired methods summarize trajectories through deposition and evaporation. Bromuri's released framework combines such heuristics with approximated SARSA and also examines their use for reward shaping \citep{bromuri2019,authorcode}. A concentration score, however, is not an estimate of remaining task return. Its magnitude can reflect visitation, repeated reinforcement of earlier paths, and the representation used to compare actions.
@@ -250,6 +251,25 @@ Both simple state controls succeed in all fresh navigation evaluations, includin
 
 The return scale check also argues for bounded claims. Changing $c$ from $.1$ to $.03$ or $.3$ leaves deterministic means near $-17$ and $-16$, respectively. In slippery rooms, the three means are $-29.36$, $-27.45$, and $-21.79$, with substantial variance. None of the six adjusted strength comparisons rejects the null. The favorable $.3$ stochastic mean is not used to replace the selected configuration. We have checked a small sensitivity range, not established parameter-insensitive robustness.
 
+\section{From trajectory rewards to AntMaze control}
+On both maps all planning arms knew the layout, followed the same shortest-path waypoints, and simulated 12 torque sequences for ten steps per decision before executing five steps. The spatial prior scored candidate endpoints using successful trajectories, projected velocity and a posture factor. A goal paid one unit of original reward. The comparison fixes online planning effort; collecting teacher trajectories adds cost.
+
+On fixed far starts the unshaped planner succeeded in 34/96 Medium and 27/96 Large trials. The adaptive spatial prior succeeded in 91/96 on each map, improving all 12 paired seeds per map. Mean original discounted returns rose from .01081 to .04744 and from .00084 to .00680 respectively. These policies consulted the field at deployment. In a separate matched Medium SARSA ablation, unshaped control succeeded in 25/48 trials, training-reward shaping alone in 7/48 and planning guidance alone in 48/48. A different feature-based student with training-only shaping reached 40/48 versus 30/48 (paired $p=.25$). The benefit therefore depends on how the controller uses the signal.
+
+\paragraph{Transferring segments.}
+We indexed experience by distance and velocity toward the next waypoint. Reaching a downstream cell credited the completed segment even when the episode eventually failed. Three Medium middle-start demonstrations supplied the frozen memory and posture prior. Dynamic memory started empty; adaptive mixing increased the online fraction with local support. Each arm collected 1,000 real training steps per start tier and used six paired seeds with five evaluations each.
+\begin{center}
+\begin{tabular}{lrr}\toprule
+Far-start successes & Medium & Large\\\midrule
+Unshaped & 13/30 & 7/30\\
+Static & 25/30 & 28/30\\
+Dynamic & 24/30 & 24/30\\
+Adaptive & 28/30 & 20/30\\
+Posture alone & 26/30 & 27/30\\\bottomrule
+\end{tabular}
+\end{center}
+All three pheromone arms improved mean original discounted return on each map. All arms reached 30/30 on middle starts, leaving little room for a success gain. Posture was a strong competing explanation, especially on Large. On previously unused Medium starts the spatial prior reduced successes from 199/272 to 167/272. A post-hoc split found 63/64 versus 47/64 successes on well-covered routes but 104/208 versus 152/208 elsewhere. Longer routes offer room for improvement; relevant demonstration coverage limits transfer.
+
 \section{Discussion}
 The evidence supports a concrete automatic potential constructor and a useful diagnosis of pheromone shaping. It also narrows the initial mechanistic explanation. Across fresh seeds, the complete return-based mechanism improves source-style raw baselines in deterministic navigation, but the simpler state-only alternatives achieve similar or better means. Accordingly, the experiment does not identify return calibration, quality weighting, or the local gate as individually necessary components.
 
@@ -263,7 +283,7 @@ Related work provides interpretation rather than an algorithm leaderboard. Dynam
 
 \FloatBarrier
 \section{Conclusion}
-We designed and evaluated a pheromone-inspired, trajectory-return state potential with retained early experience and online updates. A minimal released-code intervention first removed a large confounder in final-policy reliability. Independent fresh validation then confirmed gains over raw pheromone controls in deterministic U-detour and four-room navigation, while exposing a non-replicating stochastic advantage. Representation and full-history baselines sharply restrict the evidence for a unique calibration or mixing benefit. The resulting contribution is an executable shaping design and an empirically grounded boundary: potential representation, episode handling, and comparable experience retention must be checked before attributing gains to a more elaborate adaptive mechanism.
+Successful segments can supply a reusable decision-time prior. With matched planning budgets, that prior improved goal reaching on fixed long routes, and a waypoint-relative representation transferred across layouts. Static memory performed best on Large and adaptive mixing on Medium. Results from training-only shaping, posture controls and unseen starts limit attribution: learning a policy from shaped rewards and consulting a prior during deployment are distinct outcomes.
 
 \paragraph{Reproducibility and tool use.}
 The accompanying source package contains frozen protocols, seeds, run records, models, generator diffs, statistical scripts, and Python code producing all figures and tables. It identifies the released source commit and retains its attribution. The original 3,660-run series and the 600 fresh runs remain separate. AI-assisted tools were used for implementation, analysis and drafting; the numerical claims are linked to executable scripts and saved records.

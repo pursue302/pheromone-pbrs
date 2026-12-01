@@ -1,4 +1,9 @@
-# Pheromone-Inspired Reward Shaping: Return Calibration, Representation, and Memory Retention
+# Pheromone Potentials for Navigation: Learning from Successful Route Segments
+
+[Updated essay (PDF)](paper/report.pdf) · [LaTeX source](paper/main.tex)
+
+The revised paper includes AntMaze placement, local transfer, posture controls and unseen-start coverage. The text below records the earlier reward-shaping study.
+
 
 CS4620J Reinforcement Learning — Final Research Project
 
