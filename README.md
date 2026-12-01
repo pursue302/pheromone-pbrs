@@ -302,7 +302,9 @@ Related work provides interpretation rather than an algorithm leaderboard. Dynam
 
 ## Conclusion
 
-Our experiments began with mixed returns from training-time PBRS. Revising the memory improved some comparisons, but did not yield a consistently better learner across tasks. The clearest gain came after changing when the controller consulted the potential. Successful segments can supply a reusable decision-time prior. With matched planning budgets, that prior improved goal reaching on fixed long routes, and a waypoint-relative representation transferred across layouts. Static memory performed best on Large and adaptive mixing on Medium. Results from training-only shaping, posture controls and unseen starts limit attribution: learning a policy from shaped rewards and consulting a prior during deployment are distinct outcomes.
+Uneven gains from pheromone PBRS led us to revisit how a controller uses trajectory experience. Following Bromuri's distinction between heuristic action selection and reward shaping, we tested both routes in continuous control. With the same Medium SARSA controller and eight paired seeds, training-only shaping reduced far-start successes from 25/48 to 7/48, while ranking simulated actions increased them to 48/48. A terminal-aware comparison reproduced the ordering. A different training-only student reached 40/48 versus 30/48, so the first result identifies a limitation of that learner and budget rather than a general failure of PBRS. These experiments measure final task performance, not error in the learned value estimates.
+
+The practical implication is to test where an informative prior can be used. When deployment permits lookahead, compare predicted endpoints on covered routes and score the resulting policy using the original reward. Guidance raised fixed far-start success on both official maps, but on unfamiliar Medium starts overall success fell from 199/272 to 167/272. Posture alone was also competitive. When deployment requires a standalone policy, evaluate with the field removed: useful guidance at decision time need not be learned from shaped rewards within the available interactions.
 
 ## References
 
