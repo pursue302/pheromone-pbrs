@@ -1,16 +1,22 @@
-# Version 2 · Placement and transfer
+# Pheromone potentials for navigation and control
 
-[Updated essay (PDF)](paper/report.pdf) · [LaTeX source](paper/main.tex) · [Follow-up data and scripts](experiments/placement_v2)
+**CS4620J Reinforcement Learning · Final project · Version 2**
 
-This branch adds coverage and friction controls in AntMaze and a paired, simulator-verified Push evaluation. The original study follows below.
+We built a state potential from successful trajectories and tested two uses for it. During training, potential differences shape the reward. During planning, the controller uses the potential to rank predicted action outcomes. On AntMaze Medium, with the same SARSA controller and eight paired seeds, planning alone reached the far goal in **48/48** trials, unshaped control in **25/48**, training shaping alone in **7/48**, and both together in **32/48**.
 
-# Pheromone Potentials for Navigation: Learning from Successful Route Segments
+**What carries over?** Planning guidance remained effective after removing the start of the demonstrations and under one change in friction. On unfamiliar AntMaze starts it could reduce success. On robotic Push, the corrected comparison found no clear advantage over distance ranking. A practical check before transferring a potential is whether it assigns distinct, supported values to the actions the controller actually considers.
 
-[Updated essay (PDF)](paper/report.pdf) · [LaTeX source](paper/main.tex)
+[Read the illustrated essay](paper/report.pdf) · [LaTeX source](paper/main.tex) · [Version 2 results and scripts](experiments/placement_v2) · [Original version on main](https://github.com/pursue302/pheromone-pbrs/tree/main)
 
+## What we implemented and tested
 
-
-CS4620J Reinforcement Learning — Final Research Project
+| Research step | Work and evidence |
+|---|---|
+| Establish a reliable baseline | Solved a goal-preservation diagnostic and audited the released MountainCar SARSA implementation. Across 100 paired seeds, resetting eligibility traces raised final success from 13.8% to 99.8%. This isolates an implementation effect. [Source audit](workspace/02_source_audit/) |
+| Test the potential constructor | Built static, online and adaptive memories and compared them with raw pheromone, state-only and full-history controls in grids and MountainCar. In U-detour, adaptive memory improved mean original return to −17.10 versus −46.45 for raw static memory. Stronger controls narrowed the gain. [Controlled study](workspace/03_controlled_study/) · [Independent validation](workspace/04_navigation_validation/) |
+| Move to continuous control | Compared learning curves and start-specific outcomes in PointMaze. In AntMaze, held the controller and rollout budget fixed while varying where the potential entered. Separate fixed-start evaluations reached 91/96 on both Medium and Large with planning guidance. [PointMaze](workspace/05_pointmaze_medium/) · [AntMaze](workspace/06_antmaze/) |
+| Test the limits of the AntMaze result | Rebuilt the field after truncating demonstrations, then tested memory variants under reduced friction. Static guidance alone retained 34/36 successes under the friction change, leaving limited room to measure an adaptive advantage. [Per-seed follow-up records](experiments/placement_v2/antmaze/) |
+| Audit transfer to robotic manipulation | Replayed candidate actions from restored simulator states, checked candidate order and zero-weight equivalence, and compared three controllers on 20 matched Push starts. The final evaluation used the same noisy expert across arms. A matched SAC training-versus-planning experiment remains open. [Push evaluators and records](experiments/placement_v2/push/) |
 
 ## Workspace layout
 
@@ -306,11 +312,29 @@ Several limitations remain. Each navigation condition has one layout. A new seed
 
 Related work provides interpretation rather than an algorithm leaderboard. Dynamic PBRS can retain policy guarantees with a correct formulation [\[4\]](#ref-devlin2012); potential shifts can affect learning despite encoding similar preferences [\[8\]](#ref-muller2025). Our simple velocity and Manhattan controls are heuristic transfers, not full replications of those papers. The limited published-metric comparison in Table 1 is insufficient to claim that we outperform the original study.
 
+## Testing the limits of planning guidance
+
+| AntMaze Medium far starts | Unshaped | Training only | Planning only | Both |
+|---|---:|---:|---:|---:|
+| Full demonstrations | 25/48 | 6/48 | 46/48 | 34/48 |
+| First 40% of each trajectory removed | 25/48 | 10/48 | 48/48 | 27/48 |
+
+Each condition used eight paired seeds with six evaluations per seed. Later route segments remained represented after truncation. In a separate six-seed transfer test, changing friction from 1.0 to 0.7 gave 8/36 unshaped, 34/36 static, 34/36 dynamic, 36/36 adaptive and 34/36 with a fixed mixture. [Coverage figure](paper/figures/v2_coverage.pdf) · [Friction figure](paper/figures/v2_friction.pdf)
+
+| Push on 20 paired initial seeds | Noisy expert | Distance ranking | Distance + potential |
+|---|---:|---:|---:|
+| Reached the goal during the episode | 6/20 | 8/20 | 9/20 |
+| Successful at the final step | 4/20 | 4/20 | 3/20 |
+
+Adding the potential to distance ranking gained five starts and lost four on within-episode success. In a separate geometry audit, candidate endpoints hit the demonstrated state table on 0% of queries across seven aligned states and 2.3% across 33 repositioning states. With this coverage, the audit cannot determine whether trajectory returns encode useful contact geometry. [Push figure](paper/figures/v2_push.pdf) · [Paired episode records](experiments/placement_v2/push/data/episode_rows.json)
+
 ## Conclusion
 
 Uneven gains from pheromone PBRS led us to revisit how a controller uses trajectory experience. Following Bromuri's distinction between heuristic action selection and reward shaping, we tested both routes in continuous control. With the same Medium SARSA controller and eight paired seeds, training-only shaping reduced far-start successes from 25/48 to 7/48, while ranking simulated actions increased them to 48/48. A terminal-aware comparison reproduced the ordering. A different training-only student reached 40/48 versus 30/48, so the first result identifies a limitation of that learner and budget rather than a general failure of PBRS. These experiments measure final task performance, not error in the learned value estimates.
 
 The practical implication is to test where an informative prior can be used. When deployment permits lookahead, compare predicted endpoints on covered routes and score the resulting policy using the original reward. Guidance raised fixed far-start success on both official maps, but on unfamiliar Medium starts overall success fell from 199/272 to 167/272. Posture alone was also competitive. When deployment requires a standalone policy, evaluate with the field removed: useful guidance at decision time need not be learned from shaped rewards within the available interactions.
+
+Before reusing the potential on a new task, check how often feasible candidate endpoints receive distinct, demonstration-supported values. The paired Push test illustrates why this matters.
 
 ## References
 
