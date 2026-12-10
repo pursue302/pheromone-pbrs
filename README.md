@@ -1,3 +1,9 @@
+# Version 2 · Placement and transfer
+
+[Updated essay (PDF)](paper/report.pdf) · [LaTeX source](paper/main.tex) · [Follow-up data and scripts](experiments/placement_v2)
+
+This branch adds coverage and friction controls in AntMaze and a paired, simulator-verified Push evaluation. The original study follows below.
+
 # Pheromone Potentials for Navigation: Learning from Successful Route Segments
 
 [Updated essay (PDF)](paper/report.pdf) · [LaTeX source](paper/main.tex)

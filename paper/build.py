@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def prepare_paper(out):
     out.mkdir(parents=True)
+    (out / 'figures').mkdir(exist_ok=True)
+    for figure in (ROOT / 'paper/figures').glob('v2_*.pdf'):
+        shutil.copy2(figure, out / 'figures')
     for name in ['main.tex','paper_data.json']:
         shutil.copy2(ROOT / 'paper' / name, out / name)
 

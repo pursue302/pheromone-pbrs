@@ -1,0 +1,42 @@
+{
+ "potential": "push_potential60.json",
+ "sha256": "f592bf87e9b6817afba19aa3365489e757d632cd8a65b98bcbdd8c2cbec0cdf7",
+ "n_demos": 60,
+ "bins": 953,
+ "res": 0.01,
+ "clip": 0.6,
+ "weight": 20.0,
+ "gamma": 0.99,
+ "sigma_ref": 0.6,
+ "cand_sigma": 0.35,
+ "k": 5,
+ "h": 2,
+ "episodes": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19
+ ],
+ "arms": [
+  "actor",
+  "dist",
+  "phi"
+ ],
+ "mode": "episodes"
+}
