@@ -1,6 +1,6 @@
 % Compile from paper/ using XeLaTeX twice or Tectonic.
 \documentclass[10pt,letterpaper,twocolumn]{article}
-\usepackage[top=.82in,bottom=.87in,left=.77in,right=.77in,columnsep=.26in]{geometry}
+\usepackage[top=.76in,bottom=.78in,left=.77in,right=.77in,columnsep=.26in]{geometry}
 \usepackage{amsmath,graphicx,booktabs,xcolor,caption,hyperref}
 % Use the same optical design for captions and body text.
 \ifdefined\XeTeXversion
@@ -18,9 +18,9 @@ pdftitle={Pheromone Potentials for Learning and Planning: Representation, Placem
 \captionsetup{font=small,labelfont=bf,labelsep=period,skip=4pt}
 \setlength{\parindent}{1em}
 \setlength{\emergencystretch}{1.7em}
-\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
-\setlength{\floatsep}{10pt plus 2pt minus 2pt}
-\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
 \setlength{\tabcolsep}{3.5pt}
 \renewcommand{\topfraction}{.92}
 \renewcommand{\bottomfraction}{.85}
@@ -56,7 +56,7 @@ pdftitle={Pheromone Potentials for Learning and Planning: Representation, Placem
 \maketitle
 \begin{abstract}
 \noindent
-We study how successful trajectories can guide control through reward shaping during training or through candidate ranking at decision time. In two deterministic navigation tasks, return-based potentials improved on raw pheromone scores, but simple state averages achieved comparable returns. We then varied access to a spatial potential in a shared AntMaze controller. Across eight paired seeds on Medium, training-only shaping reduced far-start success from 25/48 to 7/48, whereas planning-only guidance increased it to 48/48. Using both yielded 32/48. On unfamiliar starts, spatial guidance reduced success from 199/272 to 167/272. In robotic pushing, a trajectory potential offered no clear advantage over distance ranking. These results motivate testing whether candidate actions lead to distinct, demonstration-supported potential values before deploying a field.
+When can a controller use experience from successful trajectories? We constructed pheromone-inspired state potentials and tested how their representation, placement and coverage affect control. In two deterministic grids, return-based shaping improved on raw pheromone scores, but simple state averages performed similarly. On AntMaze Medium, we held the SARSA controller and simulation budget fixed across eight paired seeds. Far-start success rose from 25/48 without guidance to 48/48 when the potential ranked predicted movements, but fell to 7/48 when it shaped training rewards alone. On unfamiliar starts, spatial guidance reached 167/272, compared with 199/272 without guidance and 271/272 using goal distance and posture. In robotic pushing, adding trajectory memory to distance ranking yielded no clear gain. Together these results motivate two checks before deployment. Check whether the controller can use the potential at decision time and whether it distinguishes feasible actions on the intended routes.
 \end{abstract}
 \section{Introduction}
 A robot approaching a bend can use an earlier traversal in two ways. During training, an extra reward can encourage moves toward promising states. At the bend itself, the robot can simulate several movements and compare their predicted endpoints with the earlier traversal. Both approaches draw on successful experience. Only the second requires the robot to retain access to the field and a simulator at decision time.
@@ -143,7 +143,7 @@ The released True Online branch \cite{authorcode} carries eligibility traces int
 \includegraphics[width=\linewidth]{figures/source_and_mountaincar.pdf}
 \caption{Left, the source audit isolates trace reset. Right, matched-budget memory controls narrow the gap seen when early observations are discarded. The protocols have different budgets.}
 \end{figure}
-A repaired static learner reached 99.9\% success, close to plain reset SARSA at 99.8\%. We therefore attribute the recovery to the implementation repair. The next comparisons keep that repair fixed and charge warm-up interactions to every learner.
+A static learner with reset and canonical Dutch traces reached 99.9\% success, close to plain reset SARSA at 99.8\%. We therefore attribute the recovery to the implementation repair. The next comparisons keep that repair fixed and charge warm-up interactions to every learner.
 
 \section{RQ1: Experience representation}
 \subsection{Grid navigation protocol}
@@ -189,7 +189,7 @@ We next test whether a planner can use experience directly when training gains r
 
 \section{RQ2: Training versus planning}\label{placement}
 \subsection{Shared controller and rollout budget}
-In an exploratory AntMaze U-Maze study, four SAC variants including the sparse baseline each recorded 0/48 successes at both middle and far starts. At that floor, inability to move the ant and inability to use the field are hard to separate. We gave all subsequent comparison arms a shared waypoint controller and physical lookahead. Comparisons within this controller isolate access to advice. Comparing it directly with SAC would also change the controller.
+In an exploratory AntMaze U-Maze study, four SAC variants including the sparse baseline each recorded 0/48 successes at both middle and far starts. At that floor, inability to move the ant and inability to use the field are hard to separate. We gave all subsequent comparison arms a shared waypoint controller and physical lookahead. We varied how this controller accessed advice. Comparing it directly with SAC would also change the controller.
 
 The eight-actuator ant follows shortest-path waypoints on a known layout. At a bend, the waypoint specifies where to go. The simulator predicts which torque sequences can approach it while keeping the body upright.
 \begin{figure}[tb]\centering\resizebox{\linewidth}{!}{%
@@ -237,7 +237,7 @@ Planning uses $w = 20$ and otherwise $w = 0$. SARSA maps start tier and floored 
 \begin{equation}
  F_t^{(m)}=0.1\big[\gamma^m\Phi(s_{t+m})-\Phi(s_t)\big],
 \end{equation}
-with zero tail at environment termination or truncation. With discount 0.99, SARSA uses step size 0.12 and explores uniformly with probability 0.15. Each tier receives 1,200 training steps. Evaluation is greedy with the assigned planning access retained.
+with zero tail at environment termination or truncation. With discount 0.99, SARSA uses step size 0.12 and explores uniformly with probability 0.15. Each of two start tiers receives 1,200 training steps. Evaluation is greedy with the assigned planning access retained.
 
 \begin{figure}[t]\centering\small
 \def\heat#1#2{\begingroup\count255=#2\relax\multiply\count255 by 9\relax\colorbox{#1!\the\count255}{\makebox[16pt]{\strut #2}}\endgroup}
@@ -254,7 +254,7 @@ with zero tail at environment termination or truncation. With discount 0.99, SAR
 Planning alone raised success from 25/48 to 48/48, whereas training alone reduced it to 7/48. Both directions held in all eight paired seeds (Figure~\ref{paired}). The combined arm reached 32/48. The arms share the field construction, yet online memories can diverge as policies collect different successes. The experiment compares access rules under a common budget.
 
 \subsection{Scaling the route and checking the comparison}
-A separate fixed-start study (Table~\ref{tab:study1}) used 12 paired seeds with eight evaluations each. The spatial prior improved all 12 seeds on each map. Teacher collection adds cost beyond the shared online planning budget.
+A separate fixed-start planning study ($w=30$) (Table~\ref{tab:study1}) used 12 paired seeds with eight evaluations each. The spatial prior improved all 12 seeds on each map. Teacher collection adds cost beyond the shared online planning budget.
 \begin{table}[tb]\centering\small
 \caption{Fixed far starts with 12 paired seeds per map. The final column gives mean discounted return before and after guidance.}\label{tab:study1}
 \resizebox{1\linewidth}{!}{%
@@ -286,7 +286,7 @@ Posture alone & 26/30 & 27/30\\\bottomrule
 In Table~\ref{tab:study2}, all three memory variants improved mean original discounted return on both maps. The best memory rule changed across maps. On Large, posture alone finished just one success behind static guidance and seven ahead of the adaptive variant. Keeping the ant upright can explain part of the benefit without invoking route recall.
 
 \subsection{Unfamiliar starts can reverse the result}
-On previously unused Medium starts, spatial guidance reduced success by 32 trials. Grouping routes by demonstration coverage after evaluation localized the reversal.
+On 17 previously unused Medium starts (eight seeds, two trials per start), spatial guidance lost 32 successes. A separate planning control combined projected goal proximity with the same teacher-derived posture factor and reached 271/272. Thus planning remained useful even where the spatial memory transferred poorly.
 \begin{figure}[tb]\centering\small
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llr@{}}
@@ -300,7 +300,7 @@ On previously unused Medium starts, spatial guidance reduced success by 32 trial
 }
 
 \caption{Medium success rates by route coverage. Each pair compares baseline (top) with guided control (bottom). Counts give the number of trials in each group.}\end{figure}
-On well-covered routes the field gained 16 successes. Elsewhere it lost 48. The larger group therefore determined the overall decline. Because the split was post hoc, it cannot provide a universal deployment threshold. We next manipulated which observations entered the field on a fixed route.
+In a post-hoc split, we counted a route as covered if at least two successful teacher episodes visited each of its first three cells. Spatial guidance gained 16 successes on covered routes and lost 48 elsewhere. This association motivated a controlled test of partial coverage.
 
 
 \subsection{Removing the start of each demonstration}
@@ -358,7 +358,9 @@ First, sample the actions the deployed planner actually proposes. Record how man
 New seeds on a fixed grid measure repeatability on that layout. The success-conditioned memory can be optimistic, and counts can remain high after evidence becomes stale. We varied a small range of strengths. We did not exhaustively vary evaporation, binning or the warm-up split. AntMaze benefits depend on map knowledge and real-time simulation. Teacher data have a separate cost, and posture alone was competitive. The coverage split was exploratory and the dynamics test changed a single global coefficient.
 
 \section{Conclusion}
-The most consequential choice in our matched AntMaze test was when the controller consulted experience. Planning alone reached 48/48 far-start successes, compared with 25/48 without advice and 7/48 with training alone. The same general approach lost successes on unfamiliar routes. For a planner, the useful question is whether the field can distinguish feasible movements where the robot will actually operate. For a standalone policy, the relevant test is how much of that advice survives after the field is removed.
+Both the content of a potential and the point at which a controller uses it matter. On fixed AntMaze routes, ranking simulated movements with the trajectory field produced the clearest gain. That ordering survived removal of the first 40\% of each demonstration. Static guidance also reached 34/36 after a friction change, leaving little evidence for an additional benefit from adaptive mixing.
+
+The strongest limit appeared on unfamiliar routes. Distance and posture guided the same planner to 271/272 successes, while the spatial field reached 167/272. For a new task, compare trajectory memory with a simple geometric control and check whether it distinguishes the actions the planner proposes. If deployment requires a standalone policy, measure what the learner retains after guidance is removed.
 
 \begingroup\small\raggedright
 
@@ -504,7 +506,7 @@ U & Raw-D & +46.75 & [+17.80, +83.35] & 0.041 \\\bottomrule
 The 15 secondary comparisons and six alternative-strength tests form separate families. Neither alternate strength replaced the selected one. PointMaze used seeds 81000--81019 and unadjusted paired tests. Its normalized AUC divides trapezoidal area by the training budget. Evaluation episodes within a trained seed are repeated measures.
 
 \subsection{Reproducibility}
-The numbered workspace directories 01--04 hold the objective diagnostic, source audit, controlled study and fresh validation. Directory 05 contains PointMaze curves and summaries. Directory 06 contains the planning controller and the SARSA confirmation records. Figure~\ref{paired} counts successful nontraining rows at tier one for Medium seeds 61--68. The placement follow-up directory holds the truncation, friction and corrected Push records. Push coverage uses per-state hit rates from the geometry audit.
+Workspace folders 01--06 follow the study order. Figure~\ref{paired} uses Medium tier-one evaluation rows for seeds 61--68. The follow-up archive contains friction, truncation (use only the two \texttt{a1} folders) and corrected Push records, including per-state hit rates.
 
 AI-assisted tools supported implementation, analysis and drafting. This revision reorganizes archived evidence and adds diagrams. No new training runs were used.
 

@@ -4,9 +4,9 @@
 
 We built a state potential from successful trajectories and tested two uses for it. During training, potential differences shape the reward. During planning, the controller uses the potential to rank predicted action outcomes. On AntMaze Medium, with the same SARSA controller and eight paired seeds, planning alone reached the far goal in **48/48** trials, unshaped control in **25/48**, training shaping alone in **7/48**, and both together in **32/48**.
 
-**What carries over?** Planning guidance remained effective after removing the start of the demonstrations and under one change in friction. On unfamiliar AntMaze starts it could reduce success. On robotic Push, the corrected comparison found no clear advantage over distance ranking. A practical check before transferring a potential is whether it assigns distinct, supported values to the actions the controller actually considers.
+**What carries over?** Planning guidance remained effective after removing the start of the demonstrations and under one change in friction. On unfamiliar AntMaze starts, spatial guidance reached 167/272, unshaped control 199/272, and a separate goal-distance and posture control 271/272. On robotic Push, the corrected comparison found no clear advantage over distance ranking. A practical check before transferring a potential is whether it assigns distinct, supported values to the actions the controller actually considers.
 
-[Read the illustrated essay](paper/report.pdf) · [LaTeX source](paper/main.tex) · [Version 2 results and scripts](experiments/placement_v2) · [Original version on main](https://github.com/pursue302/pheromone-pbrs/tree/main)
+[Read the illustrated essay](paper/revised.pdf) · [LaTeX source](paper/revised.tex) · [Version 2 results and scripts](experiments/placement_v2) · [Original version on main](https://github.com/pursue302/pheromone-pbrs/tree/main)
 
 ## What we implemented and tested
 
