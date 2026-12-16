@@ -8,7 +8,7 @@ def main():
     files=[p for p in HERE.rglob('*') if p.is_file() and not any(x in ignore for x in p.relative_to(HERE).parts)
         and p.name not in {'FILE_MANIFEST.json','DELIVERY.json','latex_runtime.json','extracted_text.txt','extracted_layout.txt'}
         and not p.name.endswith('.log')]
-    for name in ['study_unbounded_controls.py','analyze.py','PROTOCOL.txt','SELECTION.json','UNBOUNDED_CONTROL_PROTOCOL.txt','literature.json']:
+    for name in ['study_unbounded_controls.py','analyze.py','PROTOCOL.txt','SELECTION.json','UNBOUNDED_CONTROL_PROTOCOL.txt','references/literature.json']:
         files.append(ROOT/'03_controlled_study'/name)
     p=ROOT/'02_source_audit'
     files += [p/x for x in ['run_replication.py','author_metrics.py','PROTOCOL.txt']]

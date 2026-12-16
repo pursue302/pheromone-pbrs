@@ -22,8 +22,8 @@ def decision(t):
     return 'No difference detected'
 
 def main():
-    a=json.loads((HERE/'analysis.json').read_text(encoding='utf8'));rep=a['repair'];s=rep['summary'];c=a['confirmation_joint'];ss=c['summary'];tests=c['tests']
-    selection=json.loads((HERE/'SELECTION.json').read_text());proposal=selection['proposal'];lit=json.loads((HERE/'literature.json').read_text())
+    a=json.loads((HERE/'results/analysis.json').read_text(encoding='utf8'));rep=a['repair'];s=rep['summary'];c=a['confirmation_joint'];ss=c['summary'];tests=c['tests']
+    selection=json.loads((HERE/'SELECTION.json').read_text());proposal=selection['proposal'];lit=json.loads((HERE/'references/literature.json').read_text())
     links={x['year']:x['url'] for x in lit}
     pp=[t for t in tests if t['p_holm']<.05 and t['difference']>0]
     nn=[t for t in tests if t['p_holm']<.05 and t['difference']<0]
@@ -38,7 +38,7 @@ def main():
         ['Standard SARSA with our repairs',s['canonical']['ABS']['mean'],s['canonical']['AIBS']['mean'],val(s['canonical']['final_return']['mean'])],
         ['Static PBRS with our repairs',s['static_canonical']['ABS']['mean'],s['static_canonical']['AIBS']['mean'],val(s['static_canonical']['final_return']['mean'])]]
     q=next(t for t in rep['tests'] if t['a']=='actual_source_reset_only');qe=next(t for t in rep['tests'] if t['a']=='canonical')
-    audit = json.loads((HERE / 'AUDIT.json').read_text(encoding='utf8'))
+    audit = json.loads((HERE / 'results/AUDIT.json').read_text(encoding='utf8'))
     nnew, stepsnew = audit['total_runs'], audit['total_steps']
     parts=['<!DOCTYPE html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+TITLE+'</title><style>body{font:16px/1.8 system-ui,sans-serif;color:#243247;background:#f3f5f8;margin:0}main{max-width:1160px;margin:auto;padding:32px 42px;background:white}h1{font-size:30px;line-height:1.4}h2{margin-top:44px;border-bottom:2px solid #dce7f2;padding-bottom:7px;color:#1a567c}h3{margin-top:28px}p{max-width:1060px}.callout{padding:16px 22px;background:#eaf3f9;border-left:5px solid #207eaa}.note{padding:12px 18px;background:#fff3de}table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{border:1px solid #d5dfe6;padding:8px 10px;text-align:left}th{background:#e8eff5}tr:nth-child(even){background:#f6f8fa}.scroll{overflow-x:auto}img{max-width:100%;height:auto;border:1px solid #ddd}pre{white-space:pre-wrap;background:#eff3f7;padding:16px;font:14px/1.7 Consolas,monospace}a{color:#16649b}small{color:#526577}@media print{main{padding:10px}h2{break-after:avoid}table,img{break-inside:avoid}} </style><main>',
       f'<h1>{TITLE}</h1>',
@@ -168,16 +168,16 @@ Dependencies: Python 3.13, NumPy 2.1, SciPy 1.15, Numba 0.61, Matplotlib 3.10, a
       '<ul>']
     for x in lit:parts.append('<li><a href="'+esc(x['url'])+'">'+esc(str(x['year'])+' · '+x['title'])+'</a></li>')
     parts+=['<li><a href="https://github.com/SB-BISS/RLACOSarsaLambda/tree/95786b39b9ee8c5e004e71ccfa790304cbb3f684">Author repository at the pinned revision</a></li></ul></main></html>']
-    text='\n'.join(parts);(HERE/'research_summary.html').write_text(text,encoding='utf8')
+    text='\n'.join(parts);(HERE/'results/research_summary.html').write_text(text,encoding='utf8')
     body=text.split('<main>',1)[1]
     plain=re.sub('<[^>]+>',' ',re.sub('</(?:p|h1|h2|h3|tr|pre|li)>','\n',body))
     lines=html.unescape(plain).strip().splitlines()
-    (HERE/'research_summary.txt').write_text('\n'.join(line.rstrip() for line in lines)+'\n',encoding='utf8')
-    with (HERE/'evidence_tables.csv').open('w',encoding='utf-8-sig',newline='') as f:
+    (HERE/'results/research_summary.txt').write_text('\n'.join(line.rstrip() for line in lines)+'\n',encoding='utf8')
+    with (HERE/'results/evidence_tables.csv').open('w',encoding='utf-8-sig',newline='') as f:
         w=csv.writer(f);w.writerow(['scenario','method','n','final_original_return','sd','success','auc','discounted_return'])
         for k,z in ss.items():
             for m,v in z.items():w.writerow([k,m,v['final_return']['n'],v['final_return']['mean'],v['final_return']['sd'],v['success']['mean'],v['auc']['mean'],v['final_discounted_return']['mean']])
-    (HERE/'source_manifest.json').write_text(json.dumps({str(p.relative_to(HERE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(HERE.glob('*.py'))+sorted(HERE.glob('*.txt'))+sorted(HERE.glob('SELECTION.json'))},indent=2),encoding='utf8')
+    (HERE/'provenance/source_manifest.json').write_text(json.dumps({str(p.relative_to(HERE)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(HERE.glob('*.py'))+sorted(HERE.glob('*.txt'))+sorted(HERE.glob('SELECTION.json'))},indent=2),encoding='utf8')
     print(json.dumps(dict(new_training_runs=nnew,new_training_steps=stepsnew,primary_positive=len(pp),primary_negative=len(nn)),indent=2))
 
 if __name__=='__main__':main()

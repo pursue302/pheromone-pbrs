@@ -1,0 +1,4 @@
+-r ../../requirements.txt
+numba==0.61.0
+scipy==1.15.3
+six==1.17.0

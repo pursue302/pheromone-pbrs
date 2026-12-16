@@ -17,7 +17,7 @@ def main():
             if methods is not None and r['method'] not in methods:continue
             rows.append({k:r[k] for k in ['method','scenario','seed','steps','final','records']})
         return rows
-    old=read(ROOT/'03_controlled_study/analysis.json');validation=read(ROOT/'04_navigation_validation/validation_summary.json')
+    old=read(ROOT/'03_controlled_study/results/analysis.json');validation=read(ROOT/'04_navigation_validation/validation_summary.json')
     fresh=compact(ROOT/'04_navigation_validation/experiments/fresh_nav/runs')
     methods=['plain','raw_static','return_gate_unbounded','return_dynamic_all_unbounded','mc_dynamic_all_unbounded']
     mc=compact(ROOT/'03_controlled_study/confirm_mc/runs',methods)+compact(ROOT/'03_controlled_study/unbounded_mc/runs',methods)

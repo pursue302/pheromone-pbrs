@@ -1,4 +1,6 @@
+-r ../../requirements.txt
 gymnasium==1.4.0
 gymnasium-robotics==1.4.1
 mujoco==3.3.7
+numba==0.61.0
 Pillow==13.0.0

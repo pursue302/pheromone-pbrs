@@ -9,7 +9,12 @@ EXPECTED={'repair':400,'direct_reset':100,'discovery':360,'confirm_mc':960,'conf
 def main():
     result={};steps=0;prefix=collections.defaultdict(set);max_telescope=0.
     for name,count in EXPECTED.items():
-        folder=(HERE.parent/'02_source_audit' if name in ('repair','direct_reset') else HERE)/name;manifest=json.loads((folder/'manifest.json').read_text(encoding='utf8'))
+        folder=(HERE.parent/'02_source_audit' if name in ('repair','direct_reset') else HERE)/name
+        # Raw runs keep the offline archive layout. Published manifests live under results/.
+        path = folder/'manifest.json'
+        if not path.exists():
+            path = folder.parent/'results'/name/'manifest.json'
+        manifest=json.loads(path.read_text(encoding='utf8'))
         assert manifest['status']=='complete',(name,manifest['status'])
         paths=sorted((folder/'runs').glob('*.json'));assert len(paths)==count,(name,len(paths),count)
         source=HERE/('study_v1.py' if name in ('repair','discovery') else 'direct_reset.py' if name=='direct_reset' else
@@ -33,9 +38,9 @@ def main():
         steps+=phase_steps;result[name]=dict(runs=count,steps=phase_steps,status='verified',source_sha256=manifest['source_sha256'])
     assert all(len(v)==1 for v in prefix.values()),'warmup mismatch'
     assert not(set(range(30000,30008))&set(range(31000,31080)))
-    eq=json.loads((HERE.parent/'02_source_audit/direct_reset_equivalence.json').read_text());assert eq['max_weight_error']<1e-10
+    eq=json.loads((HERE.parent/'02_source_audit/results/direct_reset_equivalence.json').read_text());assert eq['max_weight_error']<1e-10
     result.update(total_runs=sum(EXPECTED.values()),total_steps=steps,max_telescoping_error=max_telescope,
         identical_warmup_prefixes=True,direct_source_equivalence_max_error=eq['max_weight_error'],all_models_finite=True)
-    (HERE/'AUDIT.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result,indent=2))
+    (HERE/'results/AUDIT.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result,indent=2))
 
 if __name__=='__main__':main()

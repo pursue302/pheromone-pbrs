@@ -30,6 +30,6 @@ def main():
         correct_preference_preserved=bool(fixed.argmax()==original.argmax())),
         wiewiora2003_tabular_identity=dict(transitions=5000,identical_decisions=same,max_coordinate_error=maxerror),
         scope='Exact small theoretical checks; not the full experiments or original author implementations.')
-    (here/'literature_checks.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result,indent=2))
+    (here/'references/literature_checks.json').write_text(json.dumps(result,indent=2),encoding='utf8');print(json.dumps(result,indent=2))
 
 if __name__=='__main__':main()

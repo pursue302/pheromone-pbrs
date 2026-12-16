@@ -10,7 +10,7 @@ ROOT=HERE.parent
 
 def main():
     assert json.loads((HERE/'results/manifest.json').read_text())['status']=='complete'
-    assert (HERE/'summary.json').is_file() and (HERE/'replication_results.html').is_file()
+    assert (HERE/'results/summary.json').is_file()
     selected={}
     for p in HERE.rglob('*'):
         if not p.is_file():continue
@@ -29,7 +29,7 @@ def main():
     inventory=dict(files=[dict(path=k,bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for k,p in sorted(selected.items())],
         includes='all formal training records, models, teacher files, tau+tilecoding priors, sampled interactions, author code, historical Gym, source patches, reports and required projection dependencies',
         omitted='short smoke cohort and runtime caches only')
-    p=HERE/'package_inventory.json';p.write_text(json.dumps(inventory,ensure_ascii=False,indent=2),encoding='utf8');selected[p.relative_to(ROOT).as_posix()]=p
+    p=HERE/'provenance/package_inventory.json';p.write_text(json.dumps(inventory,ensure_ascii=False,indent=2),encoding='utf8');selected[p.relative_to(ROOT).as_posix()]=p
     target=ROOT/'02_source_audit.zip'
     with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name,p in sorted(selected.items()):z.write(p,'paper_replication_workspace/'+name)

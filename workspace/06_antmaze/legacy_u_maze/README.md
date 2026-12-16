@@ -1,4 +1,4 @@
-# MuJoCo AntMaze U-Maze (historical SAC study)
+# MuJoCo AntMaze U-Maze (Historical SAC Study)
 
 This archive documents the original 06 pilot and confirmation runs. The
 [active AntMaze extension](../README.md) evaluates a different protocol.
@@ -58,11 +58,10 @@ final success rate. The discounted return also accounts for time to goal.
 
 ## Reproduction
 
-Run from the repository root. The CPU PyTorch wheel can be installed into
-the Conda environment with the requirements file.
+Run from the repository root in a fresh Python 3.11 environment. The requirements include the CPU build of PyTorch.
 
 ```bash
-python -m pip install -r requirements.txt -r workspace/06_antmaze/legacy_u_maze/requirements.txt
+python -m pip install -r workspace/06_antmaze/legacy_u_maze/requirements.txt
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python workspace/06_antmaze/legacy_u_maze/experiment.py --pilot --seeds 2 --seed-start 91020 --workers 2 --out runs/antmaze-pilot
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python workspace/06_antmaze/legacy_u_maze/experiment.py --workers 16 --out runs/antmaze-main
 python workspace/06_antmaze/legacy_u_maze/analyze.py runs/antmaze-main

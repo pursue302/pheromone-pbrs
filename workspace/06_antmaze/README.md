@@ -1,4 +1,4 @@
-# AntMaze Medium and Large
+# 06 · AntMaze Medium and Large
 
 This extension studies whether pheromone potentials built from successful
 trajectories improve navigation with the eight-actuator MuJoCo Ant. It tests
@@ -66,7 +66,12 @@ on Medium development data. `terminal_local` allows online deposition only
 from successful episodes, and `segment_nopose` removes the posture factor.
 The GeneratedA and GeneratedB maps have far routes of 28 and 36 grid moves.
 
-## Results from the handoff records
+## Results from the archived runs
+
+On Medium, the matched SARSA comparison used eight seeds (61–68) with
+six far-start evaluations per seed. Success was **25/48** without the field,
+**7/48** with training alone, **48/48** with planning alone and **32/48**
+with both. The following fixed-start planning study used a separate cohort.
 
 | Fixed far start | Paired seeds | Adaptive success | Unshaped success | Mean original return, adaptive / unshaped |
 | --- | ---: | ---: | ---: | ---: |
@@ -104,11 +109,20 @@ checked trajectories support statements about the ground route.
 
 ## Reproduction
 
-Run from the repository root using Python 3.11.
+Run from the repository root using Python 3.11 or 3.12. The
+[requirements](requirements.txt) include the shared packages, Gymnasium-Robotics
+and MuJoCo 3.3.7. Install [experiment 07](../07_placement_v2/) separately.
 
 ```bash
 python -m pip install -r workspace/06_antmaze/requirements.txt
 
+# Replay one paired SARSA seed. Repeat with seeds 62 through 68 for all pairs.
+python workspace/06_antmaze/run_complex.py --maze Medium --protocol sarsa --arm none --seed 61
+python workspace/06_antmaze/run_complex.py --maze Medium --protocol sarsa --arm gate --placement td --seed 61
+python workspace/06_antmaze/run_complex.py --maze Medium --protocol sarsa --arm gate --placement planning --seed 61
+python workspace/06_antmaze/run_complex.py --maze Medium --protocol sarsa --arm gate --placement both --seed 61
+
+# Examples from the other protocols
 python workspace/06_antmaze/run_complex.py --maze Medium --arm none --seed 31
 python workspace/06_antmaze/run_complex.py --maze Medium --arm gate --seed 31
 python workspace/06_antmaze/run_complex.py --maze Medium --protocol training --arm gate
@@ -122,14 +136,14 @@ first registered seed and evaluation bank, and the registered strength is
 read from its lock file. Add `--trace` to planning to save the far-start
 trajectories. Use `--verify-reference` to check for exact episode-by-episode
 agreement with the frozen record. In the tested Linux environment, replays of
-four configurations matched the original handoff scripts row for row, while
+four configurations matched the original scripts row for row, while
 the same replays differed from their frozen records. For example, Medium
 seed 31 with no shaping reached the goal in 5/8 far-start resets locally and
 4/8 in the handoff record. Recomputing the paired statistics from the frozen
-records reproduces the handoff tables.
+records reproduces the published tables.
 
 Rebuild the paired tables, the three figures, and the coverage diagnostics
-from the frozen data without running MuJoCo.
+from the frozen data without running MuJoCo. These commands need only the root dependencies. The analysis writes `paired_summary.json` and `results_tables.md` under `runs/antmaze/`.
 
 ```bash
 python workspace/06_antmaze/complex_analysis.py

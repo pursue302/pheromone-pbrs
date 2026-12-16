@@ -1,4 +1,7 @@
-"""Run from any directory to rebuild the revised manuscript graphics."""
+"""Regenerate the ten main.tex figures from the released data and counts."""
+import argparse
+import matplotlib
+matplotlib.use('Agg')
 from pathlib import Path
 import json
 import numpy as np
@@ -7,9 +10,12 @@ from matplotlib.colors import ListedColormap
 from matplotlib.ticker import PercentFormatter
 
 here = Path(__file__).resolve().parent
-out = here / 'figures'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--out', type=Path, required=True, help='Destination for figure PDFs')
+out = parser.parse_args().out
+out.mkdir(parents=True, exist_ok=True)
 workspace = here.parent / 'workspace'
-data = json.loads((here / 'paper_data.json').read_text())
+data = json.loads((here / 'paper_data.json').read_text(encoding='utf-8'))
 navy, teal, rust, gold, violet = '#314E69', '#007D75', '#BA5036', '#BC731F', '#786197'
 plt.rcParams.update({'font.family':'DejaVu Sans','font.size':8,'axes.titlesize':8,
     'legend.fontsize':7,'axes.spines.top':False,'axes.spines.right':False,
@@ -34,13 +40,13 @@ for ax,key,title in zip(axes,['u_detour','four_rooms','slippery_rooms'],['U-deto
         ax.text(x,y,symbol,ha='center',va='center',weight='bold',color=color,fontsize=7)
     ax.set_title(title)
 for ax,key,title in zip(axes[3:],['point','ant','push'],['PointMaze','AntMaze','Push']):
-    ax.imshow(plt.imread(out/(key+'_env.png')))
+    ax.imshow(plt.imread(here / 'figures' / (key + '_env.png')))
     ax.set_title(title)
 for ax in axes:ax.axis('off')
 fig.subplots_adjust(wspace=.09,left=0,right=1,bottom=0,top=.89)
 save(fig,'study_tasks')
 
-paths=json.loads((workspace/'06_antmaze/data/paths.json').read_text())
+paths=json.loads((workspace/'06_antmaze/data/paths.json').read_text(encoding='utf-8'))
 fig,axes=plt.subplots(1,4,figsize=(7,1.5))
 for ax,(maze,arm) in zip(axes,[(m,a) for m in ['Medium','Large'] for a in ['none','gate']]):
     v=next(v for k,v in paths.items() if k.startswith(maze+'_'+arm+'_'))
@@ -60,7 +66,9 @@ fig.subplots_adjust(wspace=.08,left=0,right=1,top=.96,bottom=0)
 save(fig,'paired_paths')
 
 fig,ax=plt.subplots(figsize=(3.35,1.7))
-records=[r for f in (workspace/'05_pointmaze_medium/results').glob('seed_*.json') for r in json.loads(f.read_text())]
+seeds = workspace / '05_pointmaze_medium/results'
+records = [r for seed in range(81000, 81020)
+           for r in json.loads((seeds / f'seed_{seed}.json').read_text(encoding='utf-8'))]
 for method,title,c,style in [('sarsa','SARSA',navy,'-'),('return_all','Return-D',gold,'--'),('fixed_mix','Fixed mix',violet,':'),('return_gate','Return-Gate',teal,'-')]:
     ys=np.array([[t['success_rate'] for t in r['records']] for r in records if r['method']==method])
     x=np.arange(11)*10
