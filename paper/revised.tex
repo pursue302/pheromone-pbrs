@@ -82,22 +82,22 @@ Potential differences can correspond to changes in Q initialization under specif
 
 Bromuri studied both heuristic action selection and pheromone reward shaping \cite{bromuri2019}. Work on human feedback and explicit shaping also distinguishes advice during action selection from changes to the learning reward \cite{knox2011,behboudian2022}. Our comparison asks whether the same controller can exploit a trajectory field through one channel when the other performs poorly.
 
+\begin{figure*}[t]\centering
+\includegraphics[width=.98\linewidth]{figures/study_tasks.pdf}
+\caption{Navigation layouts and simulator views. The grids test detours, doorways and stochastic motion. PointMaze adds inertia, AntMaze requires coordinated locomotion, and Push requires contact with an object.}\end{figure*}
 \section{Methods}
 \subsection{From a successful path to an action}
-\begin{figure}[t]\centering
+\begin{figure}[t]\centering\sffamily
 \panel{.92}{\textbf{Successful trajectories}\\Last visits, weighted deposits and decay}\\[2pt]
 $\downarrow$\\[2pt]
 \panel{.92}{\textbf{State potential}\\Return estimate or spatial progress field}\\[2pt]
 $\swarrow$\hspace{.38\linewidth}$\searrow$\\[2pt]
-\panel{.45}{\textbf{Training}\\Shape TD rewards}\hfill
-\panel{.45}{\textbf{Planning}\\Rank rollouts}
-
-
+\panel{.45}{\textbf{Training}\\$r+\gamma\Phi(s^\prime)-\Phi(s)$}\hfill
+\panel{.45}{\textbf{Planning}\\$B_i+w\gamma^H\Phi(\hat{s}_i)$}
 \caption{Both channels are optional. All four combinations are evaluated on the original task. The grid learner uses a return estimate. AntMaze uses spatial progress and posture.}
 \end{figure}
 
 A potential at the current state assigns the same number to every available action. Lookahead creates a useful comparison when different movements produce distinguishable outcomes. The training channel instead depends on how the learned values change after real transitions.
-
 
 \subsection{Constructing a return potential}
 For each successful path $k$ of length $T_k$, compute remaining return by the backward recurrence $G_{k,t}=r_{k,t}+\gamma G_{k,t+1}$, starting from zero at the endpoint. Use the last visit $t_k(s)$ to each bin. A loop then contributes only one observation per path. Weight shorter paths more heavily with $q_k = 1/T_k$. At each success decay all stored weights and totals by 0.99, then deposit once per visited bin.
@@ -132,7 +132,7 @@ This ranking can change the deployed policy. It depends on the simulator, horizo
 \subsection{Can the agent profit by delaying the goal?}
 We solved a known five-by-seven grid by finite-horizon dynamic programming. A goal pays one unit, the horizon is 40 and $\gamma = 0.99$. A bonus cell B pays an extra $\beta$ on every arrival under naive shaping. PBRS uses the indicator of B as its potential, scaled by the same coefficient. Exact planning isolates the objective from exploration and approximation error.
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/goal_preservation.pdf}
+\includegraphics[width=\linewidth]{figures/bonus.pdf}
 \caption{The ten-step route earns 0.9135 in original discounted return. Repeated bonuses make delay profitable. Terminal-aware PBRS keeps the original optimum at all nine strengths.}
 \end{figure}
 At strengths from 0.01 to 0.1, optimizing naive rewards reduces original return to 0.676. At 0.3 and above, the optimal agent abandons the goal. The largest value-identity error under PBRS was $1.22 \times 10^{-15}$. This checks the reward accounting independently of any learned potential.
@@ -140,7 +140,7 @@ At strengths from 0.01 to 0.1, optimizing naive rewards reduces original return 
 \subsection{Does the released learner reset its traces?}
 The released True Online branch \cite{authorcode} carries eligibility traces into the next episode. We cleared them immediately before calling the unchanged learning routine. Across 100 paired seeds, 99 improved. Mean final return rose from $-885.86$ to $-136.91$. The paired gain was 748.95 with a 95\% bootstrap interval of [700.61, 793.28] and adjusted $p < 0.001$.
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/source_and_mountaincar.pdf}
+\includegraphics[width=\linewidth]{figures/mountain.pdf}
 \caption{Left, the source audit isolates trace reset. Right, matched-budget memory controls narrow the gap seen when early observations are discarded. The protocols have different budgets.}
 \end{figure}
 A static learner with reset and canonical Dutch traces reached 99.9\% success, close to plain reset SARSA at 99.8\%. We therefore attribute the recovery to the implementation repair. The next comparisons keep that repair fixed and charge warm-up interactions to every learner.
@@ -148,19 +148,14 @@ A static learner with reset and canonical Dutch traces reached 99.9\% success, c
 \section{RQ1: Experience representation}
 \subsection{Grid navigation protocol}
 After an initial study we froze ten configurations and evaluated 20 new paired training seeds per condition. Each run had 30,000 real interactions, including a shared warm-up verified by trajectory hashes. Each non-goal move paid $-1$, entering the goal paid zero and the horizon was 200. Higher original undiscounted return means fewer wasted steps or timeouts.
+
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/navigation_maps.pdf}
-\caption{U-detour requires moving away from the goal. Four rooms tests narrow doorways. Slippery rooms adds a 0.15 slip probability. Each condition has one layout.}
-\end{figure}
-Raw-S freezes action-dependent pheromone scores and Raw-D updates them. State-S averages the frozen raw scores over actions. Matched-S rescales that state score to match the anchor's warm-up mean and standard deviation. It has no per-state return targets. Return-S freezes the return estimate. MC keeps the full history with unit path weights.
-\begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/fresh_validation.pdf}
-\caption{Original returns on unused seeds. The four deterministic comparisons of Return-Gate with the raw methods survived Holm correction. Appendix~\ref{statistics} gives all means and paired tests.}
+\includegraphics[width=\linewidth]{figures/grid_means.pdf}
+\caption{Mean original returns across 20 fresh seeds. Darker cells indicate lower returns. Appendix~\ref{statistics} reports dispersion and paired tests.}
 \end{figure}
 \textbf{Deterministic tasks.} Return-Gate averaged $-17.10$ on U-detour and $-15.80$ in four rooms. Raw-S averaged $-46.45$ and $-71.60$, respectively. Plain SARSA already reached $-17.00$ and $-15.90$. Both simple state controls succeeded in every evaluation.
 
 \textbf{Slippery rooms.} Return-Gate reached 96.25\% success compared with 100\% for SARSA, 99.25\% for Raw-S and 89.5\% for Raw-D. Neither primary contrast survived adjustment. The earlier perfect success rate did not replicate.
-
 
 \subsection{Which part of the memory helped?}
 On MountainCar, Return-Gate obtained $-202.74$ against $-303.62$ for an online-only memory. The latter dropped early potential evidence while keeping Q. Retaining those samples raised the dynamic mean to $-209.75$. Full-history MC obtained $-195.59$. The comparison is sensitive to which observations the baseline keeps.
@@ -170,7 +165,7 @@ Across the grids, simple state aggregation and rescaling were competitive. The f
 \subsection{Continuous navigation in PointMaze}
 PointMaze Medium introduces inertia and collisions while retaining a simple body. A tile-coded learner observes position and velocity and chooses among nine forces. We trained on eight start cells with a fixed goal, sparse reward and a 250-step horizon. Each of 20 paired seeds received 100,000 interactions. We evaluated greedily at zero and every 10,000 interactions thereafter.
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{../workspace/05_pointmaze_medium/results/success_curves.png}
+\includegraphics[width=\linewidth]{figures/point_curves.pdf}
 \caption{PointMaze success over training. Each checkpoint covers all eight starts. Shading shows one standard error across seeds. Normalized area under the curve (AUC) measures performance across the budget.}
 \end{figure}
 \begin{table}[tb]\centering\small
@@ -192,26 +187,9 @@ We next test whether a planner can use experience directly when training gains r
 In an exploratory AntMaze U-Maze study, four SAC variants including the sparse baseline each recorded 0/48 successes at both middle and far starts. At that floor, inability to move the ant and inability to use the field are hard to separate. We gave all subsequent comparison arms a shared waypoint controller and physical lookahead. We varied how this controller accessed advice. Comparing it directly with SAC would also change the controller.
 
 The eight-actuator ant follows shortest-path waypoints on a known layout. At a bend, the waypoint specifies where to go. The simulator predicts which torque sequences can approach it while keeping the body upright.
-\begin{figure}[tb]\centering\resizebox{\linewidth}{!}{%
-\setlength{\unitlength}{1pt}
-\begin{picture}(435,114)\fontsize{12}{13}\selectfont
-\color{navy!10}\put(0,0){\rule{200pt}{114pt}}
-\color{white}\put(8,9){\rule{125pt}{39pt}}\put(91,9){\rule{42pt}{97pt}}\put(91,69){\rule{99pt}{37pt}}
-\color{navy}\put(14,32){ Start}\put(153,86){ Goal}
-\put(44,26){\makebox(0,0){\rule{5pt}{5pt}}}\put(45,26){\rule{62pt}{.7pt}}\put(107,26){\rule{.7pt}{59pt}}\put(107,85){\rule{40pt}{.7pt}}
-\put(148,85){\makebox(0,0){\rule{5pt}{5pt}}}\put(72,26){\makebox(0,0){\rule{7pt}{7pt}}}
-\color{rust}\qbezier(72,26)(115,12)(128,16)\put(128,16){\makebox(0,0){\rule{6pt}{6pt}}}
-\color{teal}\qbezier(72,26)(105,30)(111,60)\put(111,60){\makebox(0,0){\rule{7pt}{7pt}}}
-\color{navy}\put(107,85){\makebox(0,0){\rule{9pt}{9pt}}}\put(5,83){ Waypoint}\put(59,85){\rule{41pt}{.7pt}}
-\put(214,98){\bfseries One decision}
-\put(214,78){ 1. Sample 12 two-block sequences.}
-\put(214,60){ 2. Simulate five steps per block.}
-\put(214,42){ 3. Score progress and endpoint quality.}
-\put(214,24){ 4. SARSA selects a rank from 1 to 3.}
-\put(214,6){ 5. Execute block one and replan.}
-\end{picture}
-}
-\caption{Illustrative rollouts at a bend. The teal path turns toward the waypoint. The rust path overshoots.}\end{figure}
+\begin{figure*}[t]\centering
+\includegraphics[width=.97\linewidth]{figures/paired_paths.pdf}
+\caption{Recorded far-start paths for the fixed-start comparison in Table~\ref{tab:study1}. Each panel shows all eight evaluations for seed 31. Dots mark starts, stars mark goals and crosses mark failed endpoints. Counts refer to this seed only.}\end{figure*}
 
 \subsection{What the spatial field measures}
 A teacher considers 36 candidates and collects up to three successes per start tier. Each successful path contributes inverse-length weight to each last-visited unit cell. In place of a grid return, a cell with $d$ steps remaining receives progress $\exp(-d/160)$. We smooth totals and weights separately with a Gaussian kernel and divide. For cell center c the kernel is $\exp(-\|x - c\|^2/4.5)$ on a half-unit grid. A smoothed count replaces the discrete gate count. The anchor holds teacher demonstrations and online memory receives later training successes.
@@ -225,9 +203,8 @@ To query this surface, project planar position $x$ by clipped velocity $v$. Let 
 \end{align}
 A fast movement can end near the waypoint yet leave the body about to fall. The posture factor penalizes this outcome. It also creates a competing explanation for a gain attributed to path memory, which we test in Section~\ref{transfer}.
 
-
 \subsection{Matched placement experiment}
-At each decision the planner samples two eight-dimensional torque blocks per candidate, with entries of either sign and unit magnitude. From the same physical state it predicts positions after five and ten steps. With waypoint $y$, each sequence receives
+At each decision the planner samples 12 candidates, each with two eight-dimensional torque blocks, with entries of either sign and unit magnitude. From the same physical state it predicts positions after five and ten steps. With waypoint $y$, each sequence receives
 \begin{align}
  B_i&=-\sum_{\tau\in\{5,10\}}\lVert x_i(\tau)-y\rVert_2,\\
  J_i&=B_i+w\gamma^{10}\Phi(\hat s_i(10)).
@@ -287,26 +264,16 @@ In Table~\ref{tab:study2}, all three memory variants improved mean original disc
 
 \subsection{Unfamiliar starts can reverse the result}
 On 17 previously unused Medium starts (eight seeds, two trials per start), spatial guidance lost 32 successes. A separate planning control combined projected goal proximity with the same teacher-derived posture factor and reached 271/272. Thus planning remained useful even where the spatial memory transferred poorly.
-\begin{figure}[tb]\centering\small
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}llr@{}}
-\barplot{All starts}{navy}{146.32}&&199/272\\
-\barplot{}{teal}{122.80}&&167/272\\[5pt]
-\barplot{Well covered}{navy}{146.88}&&47/64\\
-\barplot{}{teal}{196.88}&&63/64\\[5pt]
-\barplot{Other routes}{navy}{146.15}&&152/208\\
-\barplot{}{teal}{100}&&104/208\\
-\end{tabular}
-}
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/route_support.pdf}
+\caption{Unfamiliar Medium starts. Bars show success rates and labels give counts. Distance plus posture remained effective in both post-hoc coverage groups.}\end{figure}
 
-\caption{Medium success rates by route coverage. Each pair compares baseline (top) with guided control (bottom). Counts give the number of trials in each group.}\end{figure}
 In a post-hoc split, we counted a route as covered if at least two successful teacher episodes visited each of its first three cells. Spatial guidance gained 16 successes on covered routes and lost 48 elsewhere. This association motivated a controlled test of partial coverage.
-
 
 \subsection{Removing the start of each demonstration}
 We rebuilt a frozen field from three successful Medium demonstrations after deleting the first 40\% of each. Each condition used eight paired seeds with six far-start evaluations per seed. These are new comparisons with a frozen field, separate from the adaptive SARSA experiment.
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/v2_coverage.pdf}
+\includegraphics[width=\linewidth]{figures/truncation.pdf}
 \caption{Full and truncated demonstrations in the follow-up. Planning alone reached 46/48 with complete demonstrations and 48/48 with their first 40\% removed.}
 \end{figure}
 The baseline reached 25/48 in both conditions. Training alone reached 6/48 and 10/48, and the combined controller reached 34/48 and 27/48. Later segments remained available on the same route. Removing an initial stretch leaves a different problem from starting along an unfamiliar branch. The two extra successes provide little evidence that deleting observations helps.
@@ -314,29 +281,20 @@ The baseline reached 25/48 in both conditions. Training alone reached 6/48 and 1
 \subsection{Changing the dynamics}
 We built the field at friction 1.0 and tested at global friction 0.7. This changes how the body moves along a familiar route while retaining the layout. Six seeds supplied 36 evaluations per arm.
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/v2_friction.pdf}
+\includegraphics[width=\linewidth]{figures/friction.pdf}
 \caption{Transfer under reduced friction. Static, dynamic and equal mixtures each reached 34/36. Adaptive guidance reached 36/36, compared with 8/36 without guidance.}
 \end{figure}
 A frozen field retained most of the possible gain. With only two static failures, this test offers little resolution for distinguishing update rules. A local change affecting only part of a route would provide a more direct test of selective memory repair.
 
-
 \subsection{Transfer to robotic manipulation}
 On Meta-World Push the agent must move an object into a target region. A small displacement of the hand can change whether the next motion makes contact. We tested whether adding a trajectory field to object--goal distance helps the controller decide which movement to execute.
 
-All three arms used the same noisy scripted expert reference and cadence. Each planner evaluated five candidate actions over two simulated steps. One ranked by distance alone. The other added a frozen field built from 60 demonstrations. We restored simulator and wrapper state between candidates and checked replay, candidate order and zero-weight equivalence. Replay and order tests showed zero observed error. Table~\ref{tab:study3} uses the corrected evaluator and the same 20 initial seeds per arm.
+All three arms used the same noisy scripted expert reference and cadence. Each planner evaluated five candidate actions over two simulated steps. One ranked by distance alone. The other added a frozen field built from 60 demonstrations. We restored simulator and wrapper state between candidates and checked replay, candidate order and zero-weight equivalence. Replay and order tests showed zero observed error. All arms used the same 20 initial seeds.
 \begin{figure}[tb]\centering
-\includegraphics[width=\linewidth]{figures/v2_push.pdf}
-\caption{Push success under the environment flag. Reaching the target once and retaining success at the final step measure different aspects of control.}
+\includegraphics[width=\linewidth]{figures/push_results.pdf}
+\caption{Push successes in 20 paired trials. A controller can reach the goal and move the object out again.}
 \end{figure}
-\begin{table}[tb]\centering\small
-\caption{Push outcomes on 20 matched initial states.}\label{tab:study3}
-\resizebox{1\linewidth}{!}{%
-\begin{tabular}{@{}lrrr@{}}\toprule
-Criterion & Noisy expert & Distance & Distance + field\\\midrule
-Reached during episode & 6/20 & 8/20 & 9/20\\
-Successful at final step & 4/20 & 4/20 & 3/20\\\bottomrule
-\end{tabular}}
-\end{table}
+
 On within-episode success, adding the field gained five initial states and lost four. The one-trial net gain masks changes in both directions. Final success fell by one. Neither criterion gives a clear case for adding the field.
 
 \subsection{Candidate coverage}
@@ -486,10 +444,10 @@ MountainCar uses historical Gym dynamics \cite{gymcode}, goal position at least 
 Seeds 30000--30007 selected the unclipped gate. Independent confirmation started at 31000 with 30 seeds per grid and 80 for MountainCar. Table~\ref{tab:study5} gives original capped return and between-seed standard deviation. The last two rows are supplementary full-history controls.
 
 \section{Fresh validation and reproducibility}\label{statistics}
-Seeds 40000--40019 cover ten configurations on three layouts. The 600 runs add 18 million interactions and remain separate from the initial series. Table~\ref{tab:study6} reports original undiscounted return and between-seed standard deviation. The selected strength is 0.1.
+Seeds 40000--40019 cover ten configurations on three layouts. These 600 runs used 18 million interactions. The selected strength was 0.1. Table~\ref{tab:study6} reports undiscounted returns.
 
 \subsection{Paired contrasts}
-We resampled training seeds 20,000 times for descriptive 95\% bootstrap intervals and used 20,000 random sign flips for two-sided paired tests. The six primary comparisons in Table~\ref{tab:study7} share one Holm correction. F, S and U denote four rooms, slippery rooms and U-detour. Differences subtract the raw control from Return-Gate before rounding.
+We used 20,000 seed bootstraps for 95\% intervals and 20,000 sign flips for two-sided paired tests. The six primary comparisons in Table~\ref{tab:study7} share one Holm correction. F, S and U denote four rooms, slippery rooms and U-detour. Differences subtract the raw control from Return-Gate before rounding.
 \begin{table}[tb]\centering\small
 \caption{Paired contrasts for Return-Gate versus raw controls.}\label{tab:study7}
 \resizebox{1\linewidth}{!}{%
@@ -506,9 +464,8 @@ U & Raw-D & +46.75 & [+17.80, +83.35] & 0.041 \\\bottomrule
 The 15 secondary comparisons and six alternative-strength tests form separate families. Neither alternate strength replaced the selected one. PointMaze used seeds 81000--81019 and unadjusted paired tests. Its normalized AUC divides trapezoidal area by the training budget. Evaluation episodes within a trained seed are repeated measures.
 
 \subsection{Reproducibility}
-Workspace folders 01--06 follow the study order. Figure~\ref{paired} uses Medium tier-one evaluation rows for seeds 61--68. The follow-up archive contains friction, truncation (use only the two \texttt{a1} folders) and corrected Push records, including per-state hit rates.
+Figure~\ref{paired} uses Medium tier-one seeds 61--68. See workspace 01--06 and the follow-up archive for friction, truncation (both \texttt{a1} folders) and corrected Push data.
 
-AI-assisted tools supported implementation, analysis and drafting. This revision reorganizes archived evidence and adds diagrams. No new training runs were used.
-
+AI tools assisted coding, analysis and writing. No new training runs were used.
 
 \end{document}
