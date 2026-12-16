@@ -1,44 +1,68 @@
+"""Build the released manuscript in a fresh directory under runs/."""
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+PAPER = Path(__file__).resolve().parent
 
 
-def prepare_paper(out):
-    out.mkdir(parents=True)
-    for name in ['main.tex','paper_data.json']:
-        shutil.copy2(ROOT / 'paper' / name, out / name)
+def prepare_paper(out, redraw, run_logged):
+    source = PAPER / 'main.tex'
+    names = set(re.findall(r'\\includegraphics(?:\[[^]]*\])?\{figures/([^/{}]+\.pdf)\}',
+                           source.read_text(encoding='utf-8')))
+    if not names:
+        raise RuntimeError('No figure inputs found in paper/main.tex')
+    images = out / 'figures'
+    images.mkdir(parents=True)
+    shutil.copy2(source, out / 'main.tex')
+    if redraw:
+        run_logged([sys.executable, PAPER / 'revised_figures.py', '--out', images],
+                   out / 'plot-log')
+    else:
+        for name in names:
+            src = PAPER / 'figures' / name
+            if not src.is_file():
+                raise RuntimeError(f'Missing paper/figures/{name}. Restore it or use --redraw.')
+            shutil.copy2(src, images / name)
+    missing = names - {p.name for p in images.glob('*.pdf') if p.stat().st_size}
+    if missing:
+        raise RuntimeError('Missing generated figures: ' + ', '.join(sorted(missing)))
 
 
 def figures(out, run_logged):
-    prepare_paper(out)
-    run_logged([sys.executable,ROOT / 'paper/make_figures.py', '--out', out], out)
+    prepare_paper(out, True, run_logged)
+    print('Figures:', out / 'figures')
 
 
-def report(out, dry_run, run_logged):
-    candidate = os.environ.get('CODEX_TECTONIC_PATH')
-    tectonic = candidate if candidate and Path(candidate).is_file() else shutil.which('tectonic')
-    latexmk = shutil.which('latexmk')
-    pdflatex = shutil.which('pdflatex')
+def report(out, dry_run, run_logged, redraw=False):
+    tectonic = shutil.which(os.environ.get('CODEX_TECTONIC_PATH', 'tectonic'))
+    xelatex = shutil.which('xelatex')
     if tectonic:
-        command = [tectonic,'-X','compile','--untrusted','--outdir',str(out / 'build'),'main.tex']
-    elif latexmk:
-        command = [latexmk,'-norc','-pdf','-interaction=nonstopmode','-halt-on-error','-outdir=build','main.tex']
-    elif pdflatex:
-        command = [pdflatex,'-interaction=nonstopmode','-halt-on-error','-output-directory=build','main.tex']
+        command = [tectonic, '--untrusted', '--keep-logs', '--outdir', 'build']
+        bundle = os.environ.get('TECTONIC_BUNDLE')
+        if bundle:
+            command.extend(['--only-cached', '--bundle', os.path.relpath(bundle, out)])
+        command.append('main.tex')
+    elif xelatex:
+        command = [xelatex, '-no-shell-escape', '-interaction=nonstopmode',
+                   '-halt-on-error', '-output-directory=build', 'main.tex']
     else:
-        raise RuntimeError('No LaTeX compiler found. The ready-made report is paper/report.pdf. Rebuilding needs Tectonic, latexmk, or pdflatex.')
+        raise RuntimeError('Install Tectonic or XeLaTeX on PATH (see README.md).')
     if dry_run:
-        print(json.dumps(dict(command=command,output=str(out)),indent=2));return
-    prepare_paper(out);(out / 'build').mkdir()
-    run_logged([sys.executable,ROOT / 'paper/make_figures.py', '--out', out],out)
-    run_logged(command,out,cwd=out)
-    if not tectonic and not latexmk:
-        run_logged(command,out,cwd=out)
-    if not (out / 'build/main.pdf').is_file():raise RuntimeError('Compiler produced no PDF')
-    print('PDF:',out / 'build/main.pdf')
-
-
+        print(json.dumps(dict(command=command, output=str(out), redraw=redraw), indent=2))
+        return
+    prepare_paper(out, redraw, run_logged)
+    build = out / 'build'
+    build.mkdir()
+    for _ in range(1 if tectonic else 3):
+        run_logged(command, out, cwd=out)
+    pdf = build / 'main.pdf'
+    if not pdf.is_file() or not pdf.stat().st_size:
+        raise RuntimeError('Compiler produced no PDF')
+    log = (build / 'main.log').read_text(encoding='utf-8', errors='replace')
+    if 'There were undefined references' in log or 'There were undefined citations' in log:
+        raise RuntimeError(f'Unresolved references. Inspect {build / "main.log"}')
+    print('PDF:', pdf)

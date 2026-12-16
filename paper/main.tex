@@ -1,361 +1,472 @@
-\documentclass[10pt,twocolumn,letterpaper]{article}
-\usepackage[top=0.72in,bottom=0.76in,left=0.70in,right=0.70in,columnsep=0.24in]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{amsmath,amssymb,graphicx,booktabs,array,microtype}
-\usepackage[numbers,sort&compress]{natbib}
-\usepackage{xcolor}
-\usepackage{enumitem}
-\usepackage{placeins}
-\usepackage{balance}
-\usepackage{hyperref}
-\hypersetup{colorlinks=true,citecolor=blue!45!black,linkcolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Pheromone Potentials for Navigation: Learning from Successful Route Segments}}
-\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=3pt}
+% Compile from paper/ using XeLaTeX twice or Tectonic.
+\documentclass[10pt,letterpaper,twocolumn]{article}
+\usepackage[top=.76in,bottom=.78in,left=.77in,right=.77in,columnsep=.26in]{geometry}
+\usepackage{amsmath,graphicx,booktabs,xcolor,caption,hyperref}
+% Use the same optical design for captions and body text.
+\ifdefined\XeTeXversion
+\DeclareFontShape{TU}{lmr}{m}{n}{<->"[lmroman10-regular]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmr}{b}{n}{<->"[lmroman10-bold]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmr}{bx}{n}{<->"[lmroman10-bold]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmr}{m}{it}{<->"[lmroman10-italic]:mapping=tex-text;"}{}
+\fi
+\definecolor{navy}{HTML}{173353}
+\definecolor{teal}{HTML}{00736D}
+\definecolor{rust}{HTML}{B54424}
+\definecolor{pale}{HTML}{E8F4F2}
+\hypersetup{colorlinks=true,allcolors=navy,pdfauthor={Group 13},
+pdftitle={Pheromone Potentials for Learning and Planning: Representation, Placement, and Transfer}}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=4pt}
 \setlength{\parindent}{1em}
-\setlength{\parskip}{0pt}
-\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
-\setlength{\floatsep}{9pt plus 2pt minus 2pt}
-\setlength{\intextsep}{9pt plus 2pt minus 2pt}
-\renewcommand{\topfraction}{0.9}
-\renewcommand{\bottomfraction}{0.8}
-\renewcommand{\textfraction}{0.08}
-\renewcommand{\floatpagefraction}{0.75}
-\newcommand{\R}{\mathbb{R}}
-\newcommand{\E}{\mathbb{E}}
-\newcommand{\gate}{\textsc{Return-Gate}}
-\newcommand{\raws}{\textsc{Raw-S}}
-\newcommand{\rawd}{\textsc{Raw-D}}
-\newcommand{\states}{\textsc{State-S}}
-\newcommand{\matched}{\textsc{Matched-S}}
+\setlength{\emergencystretch}{1.7em}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\topfraction}{.92}
+\renewcommand{\bottomfraction}{.85}
+\renewcommand{\textfraction}{.06}
+\renewcommand{\floatpagefraction}{.72}
 \makeatletter
-\newcommand{\tableinput}[1]{\@@input #1 }
+\renewcommand\section{\@startsection{section}{1}{0pt}{-2.2ex plus -.5ex minus -.3ex}{1ex}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-1.75ex plus -.4ex minus -.2ex}{.7ex}{\normalsize\bfseries}}
 \makeatother
-\title{\vspace{-1.0em}\Large\bfseries Pheromone Potentials for Navigation:\\Learning from Successful Route Segments\vspace{-0.3em}}
-% Author information intentionally left blank at the team's request.
-\author{}
-\date{\small CS4620J Reinforcement Learning -- Final Research Project\vspace{-1.0em}}
+\newcommand{\barplot}[3]{\makebox[105pt][l]{#1}{\color{#2}\rule{#3pt}{7pt}}}
+\newcommand{\panel}[2]{\colorbox{pale}{\parbox[c][31pt][c]{#1\linewidth}{\centering\small\color{navy}#2}}}
+% Replace the three empty fields with the authors' names in publication order.
+\newcommand{\AuthorOne}{Qiaonan Xu}
+\newcommand{\AuthorTwo}{Zeyu Sheng}
+\newcommand{\AuthorThree}{Sicheng Wang}
+\title{Pheromone Potentials for Learning and Planning:\\Representation, Placement, and Transfer}
+\author{\AuthorOne \and \AuthorTwo \and \AuthorThree}
+\date{}
+\makeatletter
+\renewcommand{\@maketitle}{\vspace*{-12pt}\hrule height 1.4pt
+\begin{center}
+{\LARGE\bfseries\@title\par}\vspace{8pt}
+\hrule height .55pt\vspace{10pt}
+{\large\bfseries Group 13\par}\vspace{5pt}
+\makebox[.3\linewidth]{\AuthorOne}\makebox[.3\linewidth]{\AuthorTwo}\makebox[.3\linewidth]{\AuthorThree}\par
+\vspace{5pt}{\normalsize CS4620J Reinforcement Learning}
+\end{center}\vspace{3pt}}
+\makeatother
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
 \begin{document}
-\raggedbottom
 \maketitle
 \begin{abstract}
-We initially used pheromone potentials to shape training rewards. From MountainCar to grid navigation and continuous maze control, the gains were uneven: deterministic navigation improved over raw pheromone controls, but stronger baselines narrowed the advantage and adaptive mixing did not consistently help. We therefore reconsidered where trajectory experience enters the controller. On AntMaze Medium, with the same SARSA controller and eight paired seeds, unshaped control reached the far goal in 25/48 trials, training-only shaping in 7/48, and decision-time guidance in 48/48. In a separate fixed-start study, using a potential to rank simulated actions raised success from 34/96 to 91/96 on Medium and from 27/96 to 91/96 on Large. Gains depended on demonstration coverage, and posture alone was competitive.
+\noindent
+When can a controller use experience from successful trajectories? We constructed pheromone-inspired state potentials and tested how their representation, placement and coverage affect control. In two deterministic grids, return-based shaping improved on raw pheromone scores, but simple state averages performed similarly. On AntMaze Medium, we held the SARSA controller and simulation budget fixed across eight paired seeds. Far-start success rose from 25/48 without guidance to 48/48 when the potential ranked predicted movements, but fell to 7/48 when it shaped training rewards alone. On unfamiliar starts, spatial guidance reached 167/272, compared with 199/272 without guidance and 271/272 using goal distance and posture. In robotic pushing, adding trajectory memory to distance ranking yielded no clear gain. Together these results motivate two checks before deployment. Check whether the controller can use the potential at decision time and whether it distinguishes feasible actions on the intended routes.
+\setlength{\baselineskip}{10.8pt}Our code and experimental results are publicly available at {\small\url{https://github.com/pursue302/pheromone-pbrs/}}.\par
 \end{abstract}
-
 \section{Introduction}
-A successful route can teach a controller how to approach the next turn. We ask how to encode this experience, where to use it, and how far it transfers. We first establish the behavior of trajectory-return potentials in simpler tasks, then test these questions in eight-actuator AntMaze.
-Reward shaping offers additional feedback during reinforcement learning (RL), but its practical purpose is to improve performance on the original task. A high shaped return can instead reflect repeated collection of an auxiliary bonus. Potential-based reward shaping (PBRS) addresses objective preservation through a discounted potential difference \citep{ng1999}; it does not make an arbitrary heuristic informative or guarantee faster finite-budget learning.
+A robot approaching a bend can use an earlier traversal in two ways. During training, an extra reward can encourage moves toward promising states. At the bend itself, the robot can simulate several movements and compare their predicted endpoints with the earlier traversal. Both approaches draw on successful experience. Only the second requires the robot to retain access to the field and a simulator at decision time.
 
-Automatically constructing potentials from experience is therefore an important design problem. Pheromone-inspired methods summarize trajectories through deposition and evaporation. Bromuri's released framework combines such heuristics with approximated SARSA and also examines their use for reward shaping \citep{bromuri2019,authorcode}. A concentration score, however, is not an estimate of remaining task return. Its magnitude can reflect visitation, repeated reinforcement of earlier paths, and the representation used to compare actions.
+Pheromone methods collect experience through repeated deposits and evaporation \cite{bromuri2019}. A high concentration might reflect a useful route, frequent visits near the start, or a loop. We therefore began by asking whether progress along successful paths would provide better advice. That investigation exposed two obstacles to interpreting gains. Resetting eligibility traces in the released MountainCar learner raised success from 13.8\% to 99.8\%. In grid navigation, stronger controls then accounted for much of the apparent benefit of an adaptive memory.
 
-Our first hypothesis concerned the content of the potential: could quality-weighted remaining return and a locally weighted mixture of frozen and online memory improve on pheromone concentration? The experiments below progressively challenged that hypothesis. Resetting eligibility traces explained much of the MountainCar recovery. In navigation, better representation helped against raw pheromone baselines, but mixing seldom established a distinct advantage.
+We organize the study around three questions. \textbf{RQ1 asks how to represent experience.} We compare remaining returns, raw scores and simpler state summaries under matched interaction budgets. \textbf{RQ2 asks where to use it.} We hold physical lookahead and the SARSA controller fixed while varying access to a spatial field. \textbf{RQ3 asks when guidance transfers.} We vary route length, starting position, demonstration coverage, friction and finally the task itself.
 
-Continuous control exposed a further limitation. In our earlier U-Maze experiment, four SAC variants including the sparse baseline each finished with zero successes in 48 evaluations at each of the middle and far starts. That floor could reflect difficulty controlling the ant as well as difficulty using the potential. We therefore gave all comparison arms the same waypoint controller and physical lookahead, and asked a different question: could the very signal that was difficult to absorb through reward updates help discriminate between immediately available actions?
+Our main contribution is the paired comparison of these two uses in continuous control. The transfer experiments identify a practical limitation. Even a field that scores familiar routes well can offer poor advice on the states a new controller actually considers. Throughout, we evaluate behavior using the original task reward.
 
-This design separates two changes. The shared planner made the task tractable for the baseline. Within that controller we compared training-reward shaping with scoring candidate endpoints at decision time. We then tested whether a waypoint-relative representation could reuse short demonstrations on a longer route and examined where spatial guidance broke down.
-
-\section{Background and Related Work}
-\subsection{Original return and PBRS}
-For a capped episode of length $T$, define
-\begin{equation}
- G_r=\sum_{t=0}^{T-1}\gamma^t r_t,\qquad
- F_t=\gamma\Phi(s_{t+1})-\Phi(s_t).
- \label{eq:pbrs}
-\end{equation}
-The learner receives $r_t+F_t$; evaluation uses $r_t$ alone. For a fixed state potential during the episode,
-\begin{equation}
- \sum_{t=0}^{T-1}\gamma^tF_t=-\Phi(s_0)+\gamma^T\Phi(s_T).
- \label{eq:telescope}
-\end{equation}
-Setting the episode's terminal potential to zero removes the endpoint term. This boundary includes the time limit in our explicitly capped objective. It is different from treating a time limit as a continuation of an infinite-horizon task. Episodic boundary handling is consequential \citep{grzes2017}.
-
-We publish potentials between episodes and freeze them inside an episode. Equation~\ref{eq:telescope} then describes the episode conditional on its published potential. It is not a convergence proof for adaptive potentials, fixed learning rates, or linear function approximation. Dynamic PBRS has its own time-indexed formulation \citep{devlin2012}; dynamic change alone is not a reason that shaping must fail.
-
-\subsection{Relationship to existing methods}
-Fixed state PBRS is closely related to suitable Q-value initialization under the conditions analyzed by \citet{wiewiora2003}. Consequently, a useful effect need not reflect additional task information at every step. The baseline's initialization, representation, and information access all matter. State--action advice requires additional care in action-value interpretation \citep{advice2003}; an action-dependent score cannot automatically inherit the argument for a state-only offset.
-
-\citet{bromuri2019} reports earlier discovery of the best training trajectory with a static pheromone potential, while its dynamic shaping extension is less beneficial. We examine the released implementation and regenerate the unavailable static prior. We do not reproduce an original pretrained artifact. Our source-style raw controls preserve the deposition formulas on a common repaired learner; they are distinct from the exact-source audit and from all possible principled state--action advice algorithms.
-
-\citet{muller2025} studies how potential scale and shift interact with rewards and initial Q-values. Its MountainCar experiments use DQN, $\gamma=0.99$, a 200-step cap, and exponential velocity potentials. We transfer only simple velocity heuristics into our SARSA setting. In particular, adding one to a linear velocity potential is not that paper's reward-bias parameter, whose potential shift is $b/(\gamma-1)$. Cross-paper raw scores are not a common-protocol ranking.
-
-Prior work already compares advice at reward-update and action-selection time. Knox and Stone compared ways to integrate a learned human-feedback signal, including reward shaping and direct action biasing \citep{knox2011}. Behboudian and colleagues studied explicit policy guidance and the conditions needed for policy invariance \citep{behboudian2022}. Bromuri is the closest pheromone precedent: its heuristic can influence action selection directly, and its MountainCar study also tests static and dynamic pheromone reward shaping \citep{bromuri2019}. These precedents motivate a narrower hypothesis: under a fixed lookahead budget, a trajectory potential can rank simulated endpoints usefully even when SARSA fails to exploit it through training rewards alone.
-
-\section{Trajectory-Return Potentials}
-\subsection{A trajectory-level memory}
-A successful real trajectory $k$ contains rewards $r_{k,t}$ and length $T_k$. Its remaining discounted return is
-\begin{equation}
- G_{k,t}=\sum_{j=t}^{T_k-1}\gamma^{j-t}r_{k,j},
- \qquad q_k=T_k^{-1}.
-\end{equation}
-For state bin $s$, let $t_k(s)$ be its last visit in that trajectory. At each successful episode, both memory arrays evaporate by $\rho=0.99$. For every distinct visited bin, we then add
+\section{Background and related work}
+\subsection{Preserving the task objective}
+Let $r_t$ denote the environment reward and $\gamma$ the discount factor. For a state potential held fixed within an episode, potential-based reward shaping (PBRS) adds a discounted difference \cite{ng1999}. With an episode of length $T$, consecutive terms cancel.
 \begin{align}
- W(s)&\leftarrow W(s)+q_k,\nonumber\\
- M(s)&\leftarrow M(s)+q_k G_{k,t_k(s)}.
- \label{eq:memory}
+ F_t &= \gamma\Phi(s_{t+1})-\Phi(s_t),\label{eq:pbrs}\\
+ G'-G &= \sum_{t=0}^{T-1}\gamma^t F_t \nonumber\\
+ &= -\Phi(s_0)+\gamma^T\Phi(s_T).\label{eq:boundary}
 \end{align}
-The value hint is $\widehat V(s)=M(s)/W(s)$ when $W(s)>0$; an unseen bin receives the fixed reference value $-200$. Repeated visits in one trajectory do not create multiple evidence counts. Failed trajectories still update SARSA through their real rewards, but do not reinforce this success-conditioned memory. In the unweighted Monte Carlo (MC) control, $q_k=1$.
+Here $G$ is the original discounted return. Setting the terminal potential to zero leaves a constant offset for a fixed start. In the explicitly capped grid tasks we apply this rule at both success and the horizon \cite{grzes2017}. Treating a time limit as a continuation would require different accounting. Publishing a new snapshot between episodes preserves the identity conditional on each snapshot. Dynamic PBRS also has a time-indexed formulation \cite{devlin2012}.
 
-The ratio gives the hint an empirical return scale, rather than making its magnitude grow directly with the number of deposits. It does not remove behavior-policy selection bias. Last visits, success conditioning, quality weighting, and state aggregation also prevent interpreting it as an unbiased $V^\pi$ or an already-known $V^*$. The reference value is a design choice, not a theoretically derived bound.
+\subsection{How advice changes behavior}
+Potential differences can correspond to changes in Q initialization under specific assumptions \cite{wiewiora2003}. Action-dependent advice requires additional care \cite{advice2003}. Even a shift in potential can affect learning \cite{muller2025}. These distinctions matter when the learner uses function approximation, fixed step sizes and a limited budget. Policy invariance alone gives no rate of learning.
 
-\subsection{Retained and online experience}
-All methods first use unshaped rewards for 25\% of the interaction budget, rounded up to a complete episode. We retain the learned Q-values. A frozen memory $A$ is copied at that boundary, and a separate online memory $D$ receives subsequent successful trajectories. Their state potentials are
-\begin{equation}
- \Phi_A(s)=c\widehat V_A(s),\qquad
- \Phi_D(s)=c\widehat V_D(s),\qquad c=0.1.
-\end{equation}
-If $n_D(s)$ counts distinct new successful trajectories visiting $s$, the selected mixture is
+Bromuri studied both heuristic action selection and pheromone reward shaping \cite{bromuri2019}. Work on human feedback and explicit shaping also distinguishes advice during action selection from changes to the learning reward \cite{knox2011,behboudian2022}. Our comparison asks whether the same controller can exploit a trajectory field through one channel when the other performs poorly.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=.98\linewidth]{figures/study_tasks.pdf}
+\caption{Navigation layouts and simulator views. The grids test detours, doorways and stochastic motion. PointMaze adds inertia, AntMaze requires coordinated locomotion, and Push requires contact with an object.}\end{figure*}
+\section{Methods}
+\subsection{From a successful path to an action}
+\begin{figure}[t]\centering\sffamily
+\panel{.92}{\textbf{Successful trajectories}\\Last visits, weighted deposits and decay}\\[2pt]
+$\downarrow$\\[2pt]
+\panel{.92}{\textbf{State potential}\\Return estimate or spatial progress field}\\[2pt]
+$\swarrow$\hspace{.38\linewidth}$\searrow$\\[2pt]
+\panel{.45}{\textbf{Training}\\$r+\gamma\Phi(s^\prime)-\Phi(s)$}\hfill
+\panel{.45}{\textbf{Planning}\\$B_i+w\gamma^H\Phi(\hat{s}_i)$}
+\caption{Both channels are optional. All four combinations are evaluated on the original task. The grid learner uses a return estimate. AntMaze uses spatial progress and posture.}
+\end{figure}
+
+A potential at the current state assigns the same number to every available action. Lookahead creates a useful comparison when different movements produce distinguishable outcomes. The training channel instead depends on how the learned values change after real transitions.
+
+\subsection{Constructing a return potential}
+For each successful path $k$ of length $T_k$, compute remaining return by the backward recurrence $G_{k,t}=r_{k,t}+\gamma G_{k,t+1}$, starting from zero at the endpoint. Use the last visit $t_k(s)$ to each bin. A loop then contributes only one observation per path. Weight shorter paths more heavily with $q_k = 1/T_k$. At each success decay all stored weights and totals by 0.99, then deposit once per visited bin.
 \begin{align}
- b(s)&=b_{\max}\frac{n_D(s)}{n_D(s)+\kappa},\nonumber\\
- \Phi(s)&=(1-b(s))\Phi_A(s)+b(s)\Phi_D(s),
- \label{eq:gate}
+ W(s)&\gets W(s)+q_k,\\
+ M(s)&\gets M(s)+q_k G_{k,t_k(s)},\\
+ \widehat V(s)&=\frac{M(s)}{W(s)}.\label{eq:memory}
 \end{align}
-with $b_{\max}=0.5$ and $\kappa=5$. A state without new evidence retains its anchor. These are heuristic gates, not statistical confidence bounds: trajectories are policy-dependent and their counts need not represent independent, identically distributed samples.
+We divide only where weight is positive. Unseen bins use a reference of $-200$ in the grids and MountainCar, and zero in PointMaze. Failed episodes still update SARSA. Conditioning deposits on success favors paths the behavior policy could already finish. The ratio estimates a weighted return on that selected sample and may overestimate the value of difficult states.
 
-After initialization, a new potential is published every ten completed episodes. The selected version does not clip publication amplitude. The initial study also tests a unit-change limit and a fixed 50/50 mixture. Parameters were fixed before fresh validation; the validation additionally tests $c\in\{0.03,0.1,0.3\}$ without selecting a winner afterward.
+\subsection{Frozen, online and adaptive memories}
+Grid and MountainCar learners use original rewards through the first complete episode covering 25\% of the interaction budget. We retain Q and freeze the early memory as anchor A. A separate memory D receives later successes. With $n(s)$ new successful paths through the bin, the adaptive rule is
+\begin{align}
+ b(s)&=\frac{0.5\,n(s)}{n(s)+5},\\
+ \Phi(s)&=0.1\big[(1-b(s))\widehat V_A(s)
+              +b(s)\widehat V_D(s)\big].\label{eq:gate}
+\end{align}
+A state with no new evidence keeps its anchor. Five visits give online memory one quarter of the weight. The gate never gives it more than half. Counts are a heuristic for support because consecutive paths share a policy. A fixed mixture uses equal weights everywhere. A full-history estimator retains early data in one continually updated memory.
 
-\begin{figure*}[t]
- \centering\includegraphics[width=0.89\textwidth]{figures/navigation_maps.pdf}
- \caption{Navigation conditions. S is the fixed start and G the goal. U-detour requires moving away from the goal before escaping the obstacle. Four rooms requires crossing narrow doorways. Slippery rooms uses the same layout with transition slip probability 0.15. Each condition uses one fixed layout; new seeds test reproducibility, not transfer to unseen maps.}
- \label{fig:maps}
-\end{figure*}
+\subsection{Training with shaped rewards}
+In the controlled study we freeze each published potential within an episode and refresh it every ten completed episodes. True Online SARSA \cite{seijen2014} receives $r_t + F_t$. We reset traces at each start and check the discounted shaping sum at completion. Greedy evaluation freezes Q and excludes evaluation trajectories from all memory updates.
 
-\subsection{Interaction and publication}
-At an episode's start we reset eligibility traces and obtain its actual initial potential. At each transition, we compute Equation~\ref{eq:pbrs}, take the on-policy True Online SARSA update \citep{seijen2014}, and retain the potential used at arrival. True termination or the specified horizon uses zero future Q and zero terminal potential. At completion, real rewards update the appropriate memory, and publication may occur for the next episode. Every completed episode is checked against Equation~\ref{eq:telescope}.
+\subsection{Planning with predicted endpoints}
+For a candidate movement $i$, the planner adds a discounted endpoint score to a base score $B_i$ computed from its simulated motion. At a fixed horizon $H$, subtracting the current potential would shift every candidate by the same amount.
+\begin{equation}
+ J_i=B_i+w\gamma^H\Phi(\hat{s}^{(i)}_{t+H}).
+ \label{eq:plan}
+\end{equation}
+This ranking can change the deployed policy. It depends on the simulator, horizon and score scale. Section~\ref{placement} specifies the AntMaze field, the physical rollout and the separate role of SARSA in choosing a rank.
 
-All episodes, including the warm-up, count against the interaction budget. The memory does not use evaluation trajectories, transition-model planning, or hidden shortest-route information. MountainCar uses $30\times30$ bins; navigation uses grid cells. Q approximation retains the released action-specific tile geometry, ten tilings, and its bias feature.
+\section{Experiments: baseline validation}
+\subsection{Can the agent profit by delaying the goal?}
+We solved a known five-by-seven grid by finite-horizon dynamic programming. A goal pays one unit, the horizon is 40 and $\gamma = 0.99$. A bonus cell B pays an extra $\beta$ on every arrival under naive shaping. PBRS uses the indicator of B as its potential, scaled by the same coefficient. Exact planning isolates the objective from exploration and approximation error.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/bonus.pdf}
+\caption{The ten-step route earns 0.9135 in original discounted return. Repeated bonuses make delay profitable. Terminal-aware PBRS keeps the original optimum at all nine strengths.}
+\end{figure}
+At strengths from 0.01 to 0.1, optimizing naive rewards reduces original return to 0.676. At 0.3 and above, the optimal agent abandons the goal. The largest value-identity error under PBRS was $1.22 \times 10^{-15}$. This checks the reward accounting independently of any learned potential.
 
-\section{Experimental Design}
-\subsection{Tasks and budgets}
-Figure~\ref{fig:maps} shows the three navigation conditions. Every non-goal transition returns $-1$ and entering the goal returns zero; the episode cap is 200 and $\gamma=0.99$. A timeout returns $-200$. Each navigation run receives 30,000 real interactions.
+\subsection{Does the released learner reset its traces?}
+The released True Online branch \cite{authorcode} carries eligibility traces into the next episode. We cleared them immediately before calling the unchanged learning routine. Across 100 paired seeds, 99 improved. Mean final return rose from $-885.86$ to $-136.91$. The paired gain was 748.95 with a 95\% bootstrap interval of [700.61, 793.28] and adjusted $p < 0.001$.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/mountain.pdf}
+\caption{Left, the source audit isolates trace reset. Right, matched-budget memory controls narrow the gap seen when early observations are discarded. The protocols have different budgets.}
+\end{figure}
+A static learner with reset and canonical Dutch traces reached 99.9\% success, close to plain reset SARSA at 99.8\%. We therefore attribute the recovery to the implementation repair. The next comparisons keep that repair fixed and charge warm-up interactions to every learner.
 
-MountainCar uses the historical Gym dynamics \citep{gymcode}, goal position $x\geq 0.5$, reward $-1$ on every transition, a 1,000-step cap, and $\gamma=1$. Each matched-budget run receives 60,000 interactions. This task tests momentum-dependent behavior with continuous observations; the goal and reward differ from some textual descriptions of the original paper, so we do not claim an exact match to every reported condition.
+\section{RQ1: Experience representation}
+\subsection{Grid navigation protocol}
+After an initial study we froze ten configurations and evaluated 20 new paired training seeds per condition. Each run had 30,000 real interactions, including a shared warm-up verified by trajectory hashes. Each non-goal move paid $-1$, entering the goal paid zero and the horizon was 200. Higher original undiscounted return means fewer wasted steps or timeouts.
 
-The common learner has $\lambda=0.9$, constant $\epsilon=0.025$, and step size $0.1/10$ in navigation or $0.5/10$ in MountainCar. The exact-source audit instead retains the released exploration schedule, multiplying $\epsilon$ by $0.99$ at every step, and runs 200 complete episodes. These protocols answer different questions and are not pooled.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/grid_means.pdf}
+\caption{Mean original returns across 20 fresh seeds. Darker cells indicate lower returns. Appendix~\ref{statistics} reports dispersion and paired tests.}
+\end{figure}
+\textbf{Deterministic tasks.} Return-Gate averaged $-17.10$ on U-detour and $-15.80$ in four rooms. Raw-S averaged $-46.45$ and $-71.60$, respectively. Plain SARSA already reached $-17.00$ and $-15.90$. Both simple state controls succeeded in every evaluation.
 
-\subsection{Cohorts and baseline definitions}
-\textbf{Source audit.} We use 100 paired seeds, 20000--20099. The minimal intervention clears traces immediately before calling the released, complete \texttt{learn()} method. The static prior is regenerated by an independent teacher with 1,000 episodes and 111,259 interactions; the same fixed prior is reused across students. Its cost is disclosed separately. These are conditional transfer comparisons, not equal-total-budget demonstrations against cold-start SARSA.
+\textbf{Slippery rooms.} Return-Gate reached 96.25\% success compared with 100\% for SARSA, 99.25\% for Raw-S and 89.5\% for Raw-D. Neither primary contrast survived adjustment. The earlier perfect success rate did not replicate.
 
-\textbf{Initial controlled study.} Eight discovery seeds, 30000--30007, select the existing unbounded \gate\ configuration. Independent confirmation uses 80 MountainCar seeds and 30 seeds per navigation condition, starting at 31000. Further controls retain all early experience and match update amplitudes. These additional controls and comparisons are labeled supplementary; they do not replace the original failed mixing-superiority hypothesis.
+\subsection{Which part of the memory helped?}
+On MountainCar, Return-Gate obtained $-202.74$ against $-303.62$ for an online-only memory. The latter dropped early potential evidence while keeping Q. Retaining those samples raised the dynamic mean to $-209.75$. Full-history MC obtained $-195.59$. The comparison is sensitive to which observations the baseline keeps.
 
-\textbf{Fresh validation.} Based on the preceding diagnostic findings, we freeze ten methods and a new protocol before running seeds 40000--40019, 20 per navigation condition. This adds 600 runs and 18 million interactions. The method and hyperparameters are not retuned on this cohort. Identical warm-up trajectory hashes are verified across all methods and strengths.
+Across the grids, simple state aggregation and rescaling were competitive. The fresh secondary tests found no advantage of Return-Gate over these controls. Neither the initial 20 primary tests nor the fresh strength checks established a consistent advantage from mixing or retuning. A failure to reject a difference leaves uncertainty about its size.
 
-The principal methods are:
-\begin{itemize}
- \item \textbf{SARSA}: no shaping, same learner and total budget.
- \item \textbf{Raw-S / Raw-D}: released-style action-dependent pheromone scores, frozen after warm-up or updated using the original local/global rules.
- \item \textbf{Return-S}: the calibrated early state potential, frozen after warm-up.
- \item \textbf{Return-Gate}: Equation~\ref{eq:gate}, our selected combination.
- \item \textbf{Return-D (all)}: a calibrated dynamic memory retaining \emph{all} early and later samples. \textbf{MC (all)} uses the same full-history construction without quality weights. Both have unrestricted publication amplitude.
-\end{itemize}
-The initial online-only dynamic control intentionally starts its potential memory from post-warm-up trajectories; Q is retained. It is weaker than a dynamic estimator retaining all data, and is never presented as the only dynamic baseline.
-
-Fresh representation controls add \states, the action-average of frozen raw scores, and \matched, an affine transformation of that state score. The latter matches the mean and standard deviation of the calibrated anchor on successfully observed warm-up states only. It does not fit each state's return target. Both freeze after warm-up. They test whether eliminating action dependence or a simple scale/offset adjustment is already sufficient to explain the observed improvement.
-
-\subsection{Evaluation and statistical protocol}
-We freeze Q and use greedy actions with deterministic first-index tie breaking. MountainCar is evaluated at 20 fixed starts uniformly spaced over $[-0.6,-0.4]$ with zero initial velocity. Slippery rooms uses 20 evaluation episodes per trained seed; deterministic navigation uses its single fixed start. Success means reaching the goal, including on the final permitted transition. Evaluations do not update any memory.
-
-Tables report mean original undiscounted capped return and between-training-seed standard deviation. We also retain original discounted return and learning-curve area under the curve (AUC), defined as the trapezoidal integral of original evaluation return over interactions divided by the budget. Theory and the exact goal diagnostic refer to $G_r$ in Equation~\ref{eq:pbrs}; undiscounted and discounted metrics are not conflated. Larger values are better for both return metrics.
-
-The unit of analysis is a trained seed, not an evaluation episode. We use 20,000 paired bootstrap resamples for descriptive 95\% intervals and 20,000 random sign flips for two-sided paired tests. The fresh primary family contains six comparisons of \gate\ against Raw-S/Raw-D across three conditions, adjusted jointly by Holm at $0.05$. A 15-test secondary family compares state-score, static-return, MC and SARSA controls; a six-test family examines the two alternative strengths. The earlier study's 20 primary tests, its post-hoc comparisons, and these new families are distinguished throughout.
-
-\section{Results}
-\subsection{A goal-preservation diagnostic}
-We first isolate objective alignment from learning. A fully known $5\times7$ grid has a sparse $+1$ goal reward, a 40-step horizon, and $\gamma=0.99$. A deliberately tempting feature is $h(s)=1$ at bonus cell B and zero elsewhere. Exact finite-horizon dynamic programming optimizes either a naive arrival bonus $\beta h(s')$ or the PBRS difference $\beta(\gamma h(s')-h(s))$, using zero potential at the goal and horizon.
-
-\begin{figure*}[t]
- \centering\includegraphics[width=0.96\textwidth]{figures/goal_preservation.pdf}
- \caption{Exact goal-preservation diagnostic, not a sampled learning experiment. (a) A repeatable feature at B creates a tempting reward. Blue shows a shortest goal route. (b) An agent optimizing naive bonus rewards delays the goal at $\beta=0.01$--$0.1$, reducing original discounted return from 0.914 to 0.676; at $\beta\geq 0.3$ it never reaches the goal within the horizon. Correctly bounded PBRS preserves the original optimum at every tested strength.}
- \label{fig:goal}
-\end{figure*}
-
-Without shaping, the optimal goal route takes ten steps and returns $\gamma^9=0.9135$. Naive shaping makes prolonged bonus collection optimal, and eventually makes abandoning the goal optimal. PBRS preserves the original optimal return at all nine tested strengths, including zero (Figure~\ref{fig:goal}). The maximum full-value identity error is $1.22\times10^{-15}$. This checks the safeguard's objective accounting. It neither demonstrates our learned potential's accuracy nor establishes a sample-efficiency advantage.
-
-\subsection{Implementation repair}
-The released TrueOnline branch carries eligibility traces between episodes, while resetting other episode-level variables. Calling the same released learning method after clearing traces raises final MountainCar success from 13.8\% to 99.8\% and mean original return from $-885.86$ to $-136.91$. The paired improvement is $748.95$, with bootstrap interval $[700.61,793.28]$ and six-test adjusted $p<0.001$. Ninety-nine of 100 seeds improve.
-
-Our equivalent reset implementation matches the direct-source training outcomes; final weights differ by at most $1.20\times10^{-12}$. A standard Dutch-trace update with reset obtains $-138.46$, not a further supported gain over reset alone. Thus the large improvement is not credited to a new shaping rule. The combined repaired static learner obtains $-139.82$ and 99.9\% success, also close to repaired plain SARSA (Figure~\ref{fig:controls}a).
-
-\begin{table}[t]
- \centering\small
- \caption{Comparison with the published static-shaping result. ABS and AIBS are smaller-is-better training-record statistics, not final-policy return.}
- \label{tab:paper}
- \begin{tabular}{@{}lrr@{}}\toprule
- Static shaping version & ABS & AIBS\\\midrule
- Published Table 7 \citep{bromuri2019} &101.40&75.00\\
- Released-code attempt &103.04&90.95\\
- Our repaired implementation &100.33&115.30\\\bottomrule
- \end{tabular}
+\subsection{Continuous navigation in PointMaze}
+PointMaze Medium introduces inertia and collisions while retaining a simple body. A tile-coded learner observes position and velocity and chooses among nine forces. We trained on eight start cells with a fixed goal, sparse reward and a 250-step horizon. Each of 20 paired seeds received 100,000 interactions. We evaluated greedily at zero and every 10,000 interactions thereafter.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/point_curves.pdf}
+\caption{PointMaze success over training. Each checkpoint covers all eight starts. Shading shows one standard error across seeds. Normalized area under the curve (AUC) measures performance across the budget.}
+\end{figure}
+\begin{table}[tb]\centering\small
+\caption{PointMaze performance across 20 paired seeds.}\label{tab:study0}
+{\small\setlength{\tabcolsep}{5pt}%
+\begin{tabular}{@{}lrr@{}}\toprule
+Method & Success AUC & Final successes\\\midrule
+Unshaped SARSA & 17.47\% & 33/160\\
+Return-D (all) & 19.28\% & 37/160\\
+Fixed mixture & 19.22\% & 35/160\\
+Return-Gate & 20.00\% & 38/160\\\bottomrule
+\end{tabular}}
 \end{table}
+In Table~\ref{tab:study0}, the primary gate versus fixed contrast was +0.78 percentage points of AUC (95\% interval [$-0.78$, 2.72], $p = 0.466$). Against SARSA the secondary gain was 2.53 points [0.97, 4.88], unadjusted $p = 0.0006$. The nearest start alone supplied 20 of the gate's 38 final successes.
+We next test whether a planner can use experience directly when training gains remain modest.
 
-Table~\ref{tab:paper} separates paper-level context from local evidence. The public metric code records an index $t=T-1$, so our static ABS of 100.33 corresponds to 101.33 physical steps. AIBS is the zero-based index of the earliest best record, not time to a shared success threshold. A better record found later can increase AIBS. The nominal ABS difference is not evidence of superiority over the published experiment; AIBS is later, original artifacts are missing, and comparable final frozen-policy returns were not reported there.
+\section{RQ2: Training versus planning}\label{placement}
+\subsection{Shared controller and rollout budget}
+In an exploratory AntMaze U-Maze study, four SAC variants including the sparse baseline each recorded 0/48 successes at both middle and far starts. At that floor, inability to move the ant and inability to use the field are hard to separate. We gave all subsequent comparison arms a shared waypoint controller and physical lookahead. We varied how this controller accessed advice. Comparing it directly with SAC would also change the controller.
 
-\begin{figure*}[t]
- \centering\includegraphics[width=0.97\textwidth]{figures/source_and_mountaincar.pdf}
- \caption{Two distinct protocols. (a) Minimal source audit: 200 episodes, 100 seeds, mean final original return with approximate 95\% mean intervals; only the SARSA trace-reset comparison is a single-change intervention. (b) Matched-budget MountainCar, 80 seeds: original evaluation learning curves, with the initial 25\% warm-up shaded and a 95\% normal mean band for Return-Gate. Neither repaired-source gains nor a favorable last checkpoint establish a shaping acceleration advantage.}
- \label{fig:controls}
-\end{figure*}
+The eight-actuator ant follows shortest-path waypoints on a known layout. At a bend, the waypoint specifies where to go. The simulator predicts which torque sequences can approach it while keeping the body upright.
+\begin{figure*}[t]\centering
+\includegraphics[width=.97\linewidth]{figures/paired_paths.pdf}
+\caption{Recorded far-start paths for the fixed-start comparison in Table~\ref{tab:study1}. Each panel shows all eight evaluations for seed 31. Dots mark starts, stars mark goals and crosses mark failed endpoints. Counts refer to this seed only.}\end{figure*}
 
-\subsection{Initial study and memory controls}
-Table~\ref{tab:initial} summarizes the independent initial cohort, retaining full-history supplementary baselines. Its post-hoc comparisons of \gate\ against raw concentrations support improvements in all three navigation conditions. However, none of the original 20 Holm-adjusted primary comparisons establishes an additional mixing advantage over calibrated components, SARSA, or MC. This distinction remains part of the report after the new validation.
+\subsection{What the spatial field measures}
+A teacher considers 36 candidates and collects up to three successes per start tier. Each successful path contributes inverse-length weight to each last-visited unit cell. In place of a grid return, a cell with $d$ steps remaining receives progress $\exp(-d/160)$. We smooth totals and weights separately with a Gaussian kernel and divide. For cell center c the kernel is $\exp(-\|x - c\|^2/4.5)$ on a half-unit grid. A smoothed count replaces the discrete gate count. The anchor holds teacher demonstrations and online memory receives later training successes.
 
-\begin{table*}[t]
- \centering\footnotesize\setlength{\tabcolsep}{4pt}
- \caption{Initial independent cohort: mean original return $\pm$ between-seed SD. Navigation uses 30 seeds; MountainCar uses 80. Return-D (all) and MC (all) are supplementary matched-history, unrestricted-amplitude controls. These data motivated the fresh protocol; they are not pooled with it.}
- \label{tab:initial}
- \begin{tabular}{@{}lrrrr@{}}\toprule
- Method & U-detour & Four rooms & Slippery rooms & MountainCar\\\midrule
- \tableinput{tables/previous_results.tex}
- \bottomrule\end{tabular}
-\end{table*}
+To query this surface, project planar position $x$ by clipped velocity $v$. Let $\Delta h$ and $\Delta u$ denote positive shortfalls in height and uprightness below their respective 15th teacher percentiles. With bilinear interpolation of the mixed surface $S$, the field is
+\begin{align}
+ z &= x + 0.3\,\operatorname{clip}(v,-3,3),\\
+ \Phi(s)&= S(z)\exp\!\left[-\frac{(\Delta h)^2}{0.02}
+                    -\frac{(\Delta u)^2}{0.16}\right].
+ \label{eq:pose}
+\end{align}
+A fast movement can end near the waypoint yet leave the body about to fall. The posture factor penalizes this outcome. It also creates a competing explanation for a gain attributed to path memory, which we test in Section~\ref{transfer}.
 
-The MountainCar comparison is especially informative. \gate\ averages $-202.74$, versus $-303.62$ for an online-only calibrated potential. Retaining all early experience gives $-208.01$ with the same unit-change bound, and $-209.75$ without it. MC with all data and unrestricted updates gives $-195.59$. The apparent gap is therefore sensitive to whether early potential evidence is discarded. No additional benefit over these stronger controls is detected. Figure~\ref{fig:controls}b and the AUC comparisons also provide no supported claim of stable acceleration.
+\subsection{Matched placement experiment}
+At each decision the planner samples 12 candidates, each with two eight-dimensional torque blocks, with entries of either sign and unit magnitude. From the same physical state it predicts positions after five and ten steps. With waypoint $y$, each sequence receives
+\begin{align}
+ B_i&=-\sum_{\tau\in\{5,10\}}\lVert x_i(\tau)-y\rVert_2,\\
+ J_i&=B_i+w\gamma^{10}\Phi(\hat s_i(10)).
+ \label{eq:ant}
+\end{align}
+Planning uses $w = 20$ and otherwise $w = 0$. SARSA maps start tier and floored position to one of the three highest ranks. The controller executes up to five steps of that sequence. For a block of $m$ real steps, training shaping adds the following term to the SARSA update,
+\begin{equation}
+ F_t^{(m)}=0.1\big[\gamma^m\Phi(s_{t+m})-\Phi(s_t)\big],
+\end{equation}
+with zero tail at environment termination or truncation. With discount 0.99, SARSA uses step size 0.12 and explores uniformly with probability 0.15. Each of two start tiers receives 1,200 training steps. Evaluation is greedy with the assigned planning access retained.
 
-\subsection{Fresh navigation validation}
-Table~\ref{tab:validation} and Figure~\ref{fig:validation} show the full fresh cohort. In U-detour, \gate\ averages $-17.10$, versus $-46.45$ for Raw-S and $-63.85$ for Raw-D. In four rooms, it averages $-15.80$, versus $-71.60$ and $-80.75$. All four primary deterministic-task comparisons survive the prespecified six-test Holm adjustment (Table~\ref{tab:tests}). \gate\ reaches the goal for every trained policy in these two conditions.
+\begin{figure}[t]\centering\small
+\def\heat#1#2{\begingroup\count255=#2\relax\multiply\count255 by 9\relax\colorbox{#1!\the\count255}{\makebox[16pt]{\strut #2}}\endgroup}
+\newcommand{\rowheat}[9]{#1&\heat{#2}{#3}&\heat{#2}{#4}&\heat{#2}{#5}&\heat{#2}{#6}&\heat{#2}{#7}&\heat{#2}{#8}&\heat{#2}{#9}}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{lccccccccr}\toprule Seed &61&62&63&64&65&66&67&68&Total\\\midrule
+\rowheat{Neither}{navy}{3}{2}{1}{3}{4}{4}{3}&\heat{navy}{5}&25/48\\
+\rowheat{Training only}{rust}{0}{1}{0}{2}{0}{1}{1}&\heat{rust}{2}&7/48\\
+\rowheat{\textbf{Planning only}}{teal}{6}{6}{6}{6}{6}{6}{6}&\heat{teal}{6}&\textbf{48/48}\\
+\rowheat{Both}{navy}{4}{4}{6}{4}{4}{3}{6}&\heat{navy}{1}&32/48\\\bottomrule\end{tabular}}
 
-\begin{figure*}[t]
- \centering\includegraphics[width=0.98\textwidth]{figures/fresh_validation.pdf}
- \caption{Fresh validation on 20 previously unused seeds per condition. Bars show mean final original return; error bars are bootstrap 95\% intervals across training seeds. Raw action-dependent scores exhibit large failure variability. State-only and moment-matched static controls already approach SARSA in deterministic navigation and have better stochastic-task means than Return-Gate. This limits attribution to return calibration or adaptive mixing.}
- \label{fig:validation}
-\end{figure*}
+\caption{Far-start successes in six trials per seed on Medium. Each column pairs all four conditions. Darker cells indicate more successes.}\label{paired}\end{figure}
 
-\begin{table*}[t]
- \centering\small\setlength{\tabcolsep}{6pt}
- \caption{Fresh validation: all ten prespecified methods, original return $\pm$ SD, 20 seeds each. Every arm uses 30,000 real interactions. Alternative strengths are reported without selecting a new preferred method.}
- \label{tab:validation}
- \begin{tabular}{@{}lrrr@{}}\toprule
- Method & U-detour & Four rooms & Slippery rooms\\\midrule
- \tableinput{tables/validation_results.tex}
- \bottomrule\end{tabular}
-\end{table*}
+Planning alone raised success from 25/48 to 48/48, whereas training alone reduced it to 7/48. Both directions held in all eight paired seeds (Figure~\ref{paired}). The combined arm reached 32/48. The arms share the field construction, yet online memories can diverge as policies collect different successes. The experiment compares access rules under a common budget.
 
-The stochastic result does not replicate the initial advantage. \gate\ averages $-27.45$, compared with Raw-S at $-27.27$ and Raw-D at $-44.07$; neither adjusted comparison rejects the null. Its success rate is 96.25\%, below SARSA's 100\% and Raw-S's 99.25\%, although above Raw-D's 89.5\%. Thus the earlier 100\% stochastic evaluation success was a cohort-specific finding, not a robustness guarantee.
-
-\begin{table}[tb]
- \centering\small
- \setlength{\tabcolsep}{2.5pt}
- \caption{Fresh primary comparisons: Return-Gate minus raw control, paired 95\% intervals. $p_H$ corrects six tests. U/F/S denote U-detour/four/slippery rooms.}
- \label{tab:tests}
- \begin{tabular}{@{}llrrr@{}}\toprule
- Task & Control & $\Delta R$ & 95\% interval & $p_H$\\\midrule
- \tableinput{tables/primary_tests_compact.tex}
- \bottomrule\end{tabular}
+\subsection{Scaling the route and checking the comparison}
+A separate fixed-start planning study ($w=30$) (Table~\ref{tab:study1}) used 12 paired seeds with eight evaluations each. The spatial prior improved all 12 seeds on each map. Teacher collection adds cost beyond the shared online planning budget.
+\begin{table}[tb]\centering\small
+\caption{Fixed far starts with 12 paired seeds per map. The final column gives mean discounted return before and after guidance.}\label{tab:study1}
+\resizebox{1\linewidth}{!}{%
+\begin{tabular}{@{}lrrr@{}}\toprule
+Map & Baseline & Guided & Mean discounted return\\\midrule
+Medium & 34/96 & 91/96 & $0.01081 \to 0.04744$\\
+Large & 27/96 & 91/96 & $0.00084 \to 0.00680$\\\bottomrule
+\end{tabular}}
 \end{table}
+The main placement test used different channel scales. A terminal-aware variant with coefficient 0.6 in both channels also changed the base score. It preserved the ordering with 46/48 planning, 27/48 baseline and 13/48 training. A different feature-based student reached 40/48 with training advice versus 30/48 without it (paired $p = 0.25$).
 
-\subsection{Representation and sensitivity}
-Both simple state controls succeed in all fresh navigation evaluations, including the stochastic condition. In U-detour, \states\ and \matched\ average $-16.90$ and $-16.80$; in four rooms, $-15.60$ and $-15.40$; in slippery rooms, $-20.58$ and $-20.68$. The selected method does not show an advantage over these controls in the 15-test secondary family. State aggregation and a simple affine adjustment are therefore plausible contributors to the raw-versus-calibrated gap. These controls do not prove that any one representation change is the unique cause, and non-rejection is not an equivalence test.
+\section{RQ3: Transfer of guidance}\label{transfer}
+\subsection{Reusing successful route segments}
+An absolute position on one route may never occur on another. We therefore indexed local experience by distance and velocity toward the next waypoint. Reaching a downstream cell credited the completed segment even if the episode later failed. This changes both the coordinates and the criterion for depositing experience.
 
-The return scale check also argues for bounded claims. Changing $c$ from $0.1$ to $0.03$ or $0.3$ leaves deterministic means near $-17$ and $-16$, respectively. In slippery rooms, the three means are $-29.36$, $-27.45$, and $-21.79$, with substantial variance. None of the six adjusted strength comparisons rejects the null. The favorable $0.3$ stochastic mean is not used to replace the selected configuration. We have checked a small sensitivity range, not established parameter-insensitive robustness.
-
-\section{From trajectory rewards to AntMaze control}
-On both maps all planning arms knew the layout, followed the same shortest-path waypoints, and simulated 12 torque sequences for ten steps per decision before executing five steps. The spatial prior scored candidate endpoints using successful trajectories, projected velocity and a posture factor. A goal paid one unit of original reward. The comparison fixes online planning effort; collecting teacher trajectories adds cost.
-
-On fixed far starts the unshaped planner succeeded in 34/96 Medium and 27/96 Large trials. The adaptive spatial prior succeeded in 91/96 on each map, improving all 12 paired seeds per map. Mean original discounted returns rose from 0.01081 to 0.04744 and from 0.00084 to 0.00680 respectively. These policies consulted the field at deployment. In a separate matched Medium SARSA ablation, unshaped control succeeded in 25/48 trials, training-reward shaping alone in 7/48 and planning guidance alone in 48/48. A different feature-based student with training-only shaping reached 40/48 versus 30/48 (paired $p=0.25$). The benefit therefore depends on how the controller uses the signal.
-
-\paragraph{Transferring segments.}
-We indexed experience by distance and velocity toward the next waypoint. Reaching a downstream cell credited the completed segment even when the episode eventually failed. Three Medium middle-start demonstrations supplied the frozen memory and posture prior. Dynamic memory started empty; adaptive mixing increased the online fraction with local support. Each arm collected 1,000 real training steps per start tier and used six paired seeds with five evaluations each.
-\begin{center}
-\begin{tabular}{lrr}\toprule
-Far-start successes & Medium & Large\\\midrule
+Three demonstrations from Medium middle starts supplied the frozen memory and posture prior. Dynamic memory began empty. Each arm received 1,000 real training steps per tier. Six paired seeds contributed five evaluations each. All arms reached 30/30 from middle starts, leaving the far starts to discriminate between methods.
+\begin{table}[tb]\centering\small
+\caption{Transfer from three Medium demonstrations to far starts.}\label{tab:study2}
+{\small\setlength{\tabcolsep}{5pt}%
+\begin{tabular}{@{}lrr@{}}\toprule
+Far-start controller & Medium & Large\\\midrule
 Unshaped & 13/30 & 7/30\\
-Static & 25/30 & 28/30\\
+Static & 25/30 & \textbf{28/30}\\
 Dynamic & 24/30 & 24/30\\
-Adaptive & 28/30 & 20/30\\
+Adaptive & \textbf{28/30} & 20/30\\
 Posture alone & 26/30 & 27/30\\\bottomrule
-\end{tabular}
-\end{center}
-All three pheromone arms improved mean original discounted return on each map. All arms reached 30/30 on middle starts, leaving little room for a success gain. Posture was a strong competing explanation, especially on Large. On previously unused Medium starts the spatial prior reduced successes from 199/272 to 167/272. A post-hoc split found 63/64 versus 47/64 successes on well-covered routes but 104/208 versus 152/208 elsewhere. Longer routes offer room for improvement; relevant demonstration coverage limits transfer.
+\end{tabular}}
+\end{table}
+In Table~\ref{tab:study2}, all three memory variants improved mean original discounted return on both maps. The best memory rule changed across maps. On Large, posture alone finished just one success behind static guidance and seven ahead of the adaptive variant. Keeping the ant upright can explain part of the benefit without invoking route recall.
 
-Our contribution is a paired test of that hypothesis in continuous AntMaze control and a test of its boundary across starts. On Medium, all eight paired seeds improved over unshaped control with planning-only guidance and all eight declined with training-only shaping. A terminal-aware variant using the same shaping coefficient at both placements reproduced the ordering (46/48 planning, 27/48 unshaped, 13/48 training). On previously unused starts, a post-hoc coverage split localized the reversal in success: guidance helped on well-covered routes and hurt elsewhere. These findings concern finite-budget performance with access to a simulator; deployment-time guidance has no general policy-invariance guarantee.
+\subsection{Unfamiliar starts can reverse the result}
+On 17 previously unused Medium starts (eight seeds, two trials per start), spatial guidance lost 32 successes. A separate planning control combined projected goal proximity with the same teacher-derived posture factor and reached 271/272. Thus planning remained useful even where the spatial memory transferred poorly.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/route_support.pdf}
+\caption{Unfamiliar Medium starts. Bars show success rates and labels give counts. Distance plus posture remained effective in both post-hoc coverage groups.}\end{figure}
+
+In a post-hoc split, we counted a route as covered if at least two successful teacher episodes visited each of its first three cells. Spatial guidance gained 16 successes on covered routes and lost 48 elsewhere. This association motivated a controlled test of partial coverage.
+
+\subsection{Removing the start of each demonstration}
+We rebuilt a frozen field from three successful Medium demonstrations after deleting the first 40\% of each. Each condition used eight paired seeds with six far-start evaluations per seed. These are new comparisons with a frozen field, separate from the adaptive SARSA experiment.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/truncation.pdf}
+\caption{Full and truncated demonstrations in the follow-up. Planning alone reached 46/48 with complete demonstrations and 48/48 with their first 40\% removed.}
+\end{figure}
+The baseline reached 25/48 in both conditions. Training alone reached 6/48 and 10/48, and the combined controller reached 34/48 and 27/48. Later segments remained available on the same route. Removing an initial stretch leaves a different problem from starting along an unfamiliar branch. The two extra successes provide little evidence that deleting observations helps.
+
+\subsection{Changing the dynamics}
+We built the field at friction 1.0 and tested at global friction 0.7. This changes how the body moves along a familiar route while retaining the layout. Six seeds supplied 36 evaluations per arm.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/friction.pdf}
+\caption{Transfer under reduced friction. Static, dynamic and equal mixtures each reached 34/36. Adaptive guidance reached 36/36, compared with 8/36 without guidance.}
+\end{figure}
+A frozen field retained most of the possible gain. With only two static failures, this test offers little resolution for distinguishing update rules. A local change affecting only part of a route would provide a more direct test of selective memory repair.
+
+\subsection{Transfer to robotic manipulation}
+On Meta-World Push the agent must move an object into a target region. A small displacement of the hand can change whether the next motion makes contact. We tested whether adding a trajectory field to object--goal distance helps the controller decide which movement to execute.
+
+All three arms used the same noisy scripted expert reference and cadence. Each planner evaluated five candidate actions over two simulated steps. One ranked by distance alone. The other added a frozen field built from 60 demonstrations. We restored simulator and wrapper state between candidates and checked replay, candidate order and zero-weight equivalence. Replay and order tests showed zero observed error. All arms used the same 20 initial seeds.
+\begin{figure}[tb]\centering
+\includegraphics[width=\linewidth]{figures/push_results.pdf}
+\caption{Push successes in 20 paired trials. A controller can reach the goal and move the object out again.}
+\end{figure}
+
+On within-episode success, adding the field gained five initial states and lost four. The one-trial net gain masks changes in both directions. Final success fell by one. Neither criterion gives a clear case for adding the field.
+
+\subsection{Candidate coverage}
+A separate ten-step geometry audit tested whether predicted endpoints appeared in the six-dimensional demonstration table. No queries hit the table across seven aligned states. The hit rate was 2.3\% across 33 repositioning states. These rates describe the geometry audit, whose horizon differs from the two-step episode comparison.
+
+Sparse support leaves little opportunity to assess the quality of the stored returns. The audit cannot establish that low coverage caused the episode outcomes. A matched SAC training-versus-planning experiment in Push remains open.
 
 \section{Discussion}
+\subsection{What did the memory contribute?}
+The trace intervention changed one operation in the released loop, giving unusually direct evidence about the source of the MountainCar recovery. The grid comparisons isolate a weaker claim. A complete return-based method improved on raw pheromone scores under two deterministic conditions. State averaging, scale matching and retaining early trajectories each narrowed a gap. We cannot identify quality weighting, last visits or the gate as individually necessary.
 
-The placement comparison suggests a diagnostic for a new controller. If training-only shaping disappoints, test whether the same potential can distinguish the outcomes of feasible actions before discarding the signal. A state potential at the current state gives every action the same score. For our ranking rule to help, a short rollout must reach distinguishable endpoints, the simulator must predict their relevant differences, and higher potential should favor progress compatible with the original goal (including viable posture). The model and the field must also be available within the deployment budget. These are conditions to check, not thresholds established by our experiments. The coverage split motivates testing teacher-supported and unfamiliar routes separately; it does not yield a universal coverage cutoff. When deployment cannot query the model or the field, evaluate the frozen learner with both removed. Reward shaping then answers a different practical question: how much of the advice can be learned from the available interactions?
+\subsection{Effects of decision-time access}
+A training signal must change estimated values enough to alter later decisions. In AntMaze, states with different velocities and body attitudes can occupy the same SARSA position bin. A simulated endpoint retains those distinctions. For example, two movements may approach the same bend, while one leaves the body tilted. The posture factor can separate those outcomes immediately. Limited exploration, state aggregation and the update budget are plausible explanations. We measured task performance, so the experiments do not identify a specific error in learned values.
 
-The evidence supports a concrete automatic potential constructor and a useful diagnosis of pheromone shaping. It also narrows the initial mechanistic explanation. Across fresh seeds, the complete return-based mechanism improves source-style raw baselines in deterministic navigation, but the simpler state-only alternatives achieve similar or better means. Accordingly, the experiment does not identify return calibration, quality weighting, or the local gate as individually necessary components.
+\subsection{A practical check before transferring a field}
+First, sample the actions the deployed planner actually proposes. Record how many endpoints have nearby evidence and how often their potential values differ within a decision. Second, compare the field's preferred action with the base choice on matched states. Check whether a changed ranking predicts progress and viable posture under real dynamics. Third, report original return and success separately for familiar and unfamiliar routes. If deployment cannot query a simulator or memory, evaluate the frozen learner with both removed.
 
-The three levels of evidence should remain separate. First, the trace-reset intervention has strong direct causal support in the released learning loop. Second, the fresh raw-baseline comparisons establish a finite-budget performance difference for the complete method in two conditions. Third, the attribution of that difference to any particular potential or memory component remains incomplete. Repair gains are not shaping gains, and improved final returns are not by themselves faster learning.
+\subsection{Limits of the evidence}
+New seeds on a fixed grid measure repeatability on that layout. The success-conditioned memory can be optimistic, and counts can remain high after evidence becomes stale. We varied a small range of strengths. We did not exhaustively vary evaporation, binning or the warm-up split. AntMaze benefits depend on map knowledge and real-time simulation. Teacher data have a separate cost, and posture alone was competitive. The coverage split was exploratory and the dynamics test changed a single global coefficient.
 
-The published theory also has a precise role. Equation~\ref{eq:telescope} explains objective accounting under the specified boundaries. It does not ensure that a misleading potential guides useful exploration. Our exact bonus-cell diagnostic makes this distinction visible without relying on one successful training trajectory. The original return, discounted return, success rate, and learning curve each answer different practical questions.
-
-Several limitations remain. Each navigation condition has one layout. A new seed is not a new map or a transfer test. Success-conditioned last-visit memories can be optimistic; the unobserved-state reference, count gate, evaporation and 25\% split have not all been swept. A monotone count gate may retain stale confidence. MountainCar discretization can alias states. Fixed step sizes, small exploration, and capped budgets do not establish convergence. The moment-matched control matches only two moments, and no fully matched correction of the released state--action advice learner is tested.
-
-Related work provides interpretation rather than an algorithm leaderboard. Dynamic PBRS can retain policy guarantees with a correct formulation \citep{devlin2012}; potential shifts can affect learning despite encoding similar preferences \citep{muller2025}. Our simple velocity and Manhattan controls are heuristic transfers, not full replications of those papers. The limited published-metric comparison in Table~\ref{tab:paper} is insufficient to claim that we outperform the original study.
-
-\FloatBarrier
 \section{Conclusion}
-Uneven gains from pheromone PBRS led us to revisit how a controller uses trajectory experience. Following Bromuri's distinction between heuristic action selection and reward shaping, we tested both routes in continuous control. With the same Medium SARSA controller and eight paired seeds, training-only shaping reduced far-start successes from 25/48 to 7/48, while ranking simulated actions increased them to 48/48. A terminal-aware comparison reproduced the ordering. A different training-only student reached 40/48 versus 30/48, so the first result identifies a limitation of that learner and budget rather than a general failure of PBRS. These experiments measure final task performance, not error in the learned value estimates.
+Both the content of a potential and the point at which a controller uses it matter. On fixed AntMaze routes, ranking simulated movements with the trajectory field produced the clearest gain. That ordering survived removal of the first 40\% of each demonstration. Static guidance also reached 34/36 after a friction change, leaving little evidence for an additional benefit from adaptive mixing.
 
-The practical implication is to test where an informative prior can be used. When deployment permits lookahead, compare predicted endpoints on covered routes and score the resulting policy using the original reward. Guidance raised fixed far-start success on both official maps, but on unfamiliar Medium starts overall success fell from 199/272 to 167/272. Posture alone was also competitive. When deployment requires a standalone policy, evaluate with the field removed: useful guidance at decision time need not be learned from shaped rewards within the available interactions.
+The strongest limit appeared on unfamiliar routes. Distance and posture guided the same planner to 271/272 successes, while the spatial field reached 167/272. For a new task, compare trajectory memory with a simple geometric control and check whether it distinguishes the actions the planner proposes. If deployment requires a standalone policy, measure what the learner retains after guidance is removed.
 
-\paragraph{Reproducibility and tool use.}
-The accompanying source package contains frozen protocols, seeds, run records, models, generator diffs, statistical scripts, and Python code producing all figures and tables. It identifies the released source commit and retains its attribution. The original 3,660-run series and the 600 fresh runs remain separate. AI-assisted tools were used for implementation, analysis and drafting; the numerical claims are linked to executable scripts and saved records.
+\begingroup\small\raggedright
 
-\clearpage
-\balance
 \begin{thebibliography}{10}
-\bibitem[Ng et~al.(1999)]{ng1999}
+\bibitem{ng1999}
 Andrew Y. Ng, Daishi Harada, and Stuart Russell.
 Policy invariance under reward transformations: Theory and application to reward shaping.
 In \emph{Proceedings of ICML}, pp.~278--287, 1999.
 \url{https://people.eecs.berkeley.edu/~russell/papers/icml99-shaping.pdf}.
 
-\bibitem[Wiewiora(2003)]{wiewiora2003}
+\bibitem{wiewiora2003}
 Eric Wiewiora.
 Potential-based shaping and Q-value initialization are equivalent.
 \emph{Journal of Artificial Intelligence Research}, 19:205--208, 2003.
 \url{https://doi.org/10.1613/jair.1190}.
 
-\bibitem[Wiewiora et~al.(2003)]{advice2003}
+\bibitem{advice2003}
 Eric Wiewiora, Garrison Cottrell, and Charles Elkan.
 Principled methods for advising reinforcement learning agents.
 In \emph{Proceedings of ICML}, 2003.
 \url{https://cdn.aaai.org/ICML/2003/ICML03-103.pdf}.
 
-\bibitem[Devlin and Kudenko(2012)]{devlin2012}
+\bibitem{devlin2012}
 Sam Devlin and Daniel Kudenko.
 Dynamic potential-based reward shaping.
 In \emph{Proceedings of AAMAS}, pp.~433--440, 2012.
 \url{https://eprints.whiterose.ac.uk/id/eprint/75121/2/p433_devlin.pdf}.
 
-\bibitem[van Seijen and Sutton(2014)]{seijen2014}
+\bibitem{seijen2014}
 Harm van Seijen and Richard S. Sutton.
 True online TD($\lambda$).
 In \emph{Proceedings of ICML}, PMLR 32(1):692--700, 2014.
 \url{https://proceedings.mlr.press/v32/seijen14.html}.
 
-\bibitem[Grze\'s(2017)]{grzes2017}
+\bibitem{grzes2017}
 Marek Grze\'s.
 Reward shaping in episodic reinforcement learning.
 In \emph{Proceedings of AAMAS}, pp.~565--573, 2017.
 \url{https://www.ifaamas.org/Proceedings/aamas2017/pdfs/p565.pdf}.
 
-\bibitem[Bromuri(2019)]{bromuri2019}
+\bibitem{bromuri2019}
 Stefano Bromuri.
 Dynamic heuristic acceleration of linearly approximated SARSA($\lambda$): Using ant colony optimization to learn heuristics dynamically.
 \emph{Journal of Heuristics}, 25:901--932, 2019.
 \url{https://doi.org/10.1007/s10732-019-09408-x}.
 
-\bibitem[M\"uller and Kudenko(2025)]{muller2025}
+\bibitem{muller2025}
 Henrik M\"uller and Daniel Kudenko.
 Improving the effectiveness of potential-based reward shaping in reinforcement learning.
 \emph{arXiv:2502.01307}, 2025.
 \url{https://arxiv.org/abs/2502.01307}.
 
-\bibitem[SB-BISS(2019)]{authorcode}
+\bibitem{authorcode}
 SB-BISS / Stefano Bromuri.
 RLACOSarsaLambda: Released implementation.
 Fixed commit \texttt{95786b39b9ee8c5e004e71ccfa790304cbb3f684}, 2019.
 \href{https://github.com/SB-BISS/RLACOSarsaLambda/tree/95786b39b9ee8c5e004e71ccfa790304cbb3f684}{\texttt{github.com/SB-BISS/RLACOSarsaLambda}}.
 
-\bibitem[OpenAI(2018)]{gymcode}
+\bibitem{gymcode}
 OpenAI.
 Gym MountainCar environment, version 0.10.5.
 \href{https://github.com/openai/gym/blob/v0.10.5/gym/envs/classic_control/mountain_car.py}{\texttt{github.com/openai/gym}}, 2018.
-\bibitem[Knox and Stone(2011)]{knox2011}
+\bibitem{knox2011}
 W. Bradley Knox and Peter Stone. Augmenting Reinforcement Learning with Human Feedback. 2011.
 \url{https://www.cs.utexas.edu/~pstone/Papers/bib2html-links/ICML_IL11-knox.pdf}.
-\bibitem[Behboudian et~al.(2022)]{behboudian2022}
+\bibitem{behboudian2022}
 Paniz Behboudian, Yash Satsangi, Matthew E. Taylor, Anna Harutyunyan, and Michael Bowling. Policy invariant explicit shaping: an efficient alternative to reward shaping. Neural Computing and Applications, 34, 1673--1686, 2022.
 \url{https://doi.org/10.1007/s00521-021-06259-1}.
 \end{thebibliography}
+\endgroup
+\appendix
+
+\section{Controlled-study protocols and source audit}
+\subsection{Replication and intervention}
+The source audit used seeds 20000--20099 and 200 complete episodes with the released per-step exploration decay of 0.99. A separate teacher generated the shared prior in 1,000 episodes (111,259 interactions). The static comparison is conditional on that prior. An equivalent local reset implementation matched training outcomes with maximum weight discrepancy $1.20 \times 10^{-12}$. Standard Dutch traces with reset obtained $-138.46$, close to the minimal repair. The repaired static learner obtained $-139.82$.
+\begin{table}[!h]\centering\small
+\caption{Training records for static shaping. Lower is better.}\label{tab:study4}
+{\small\setlength{\tabcolsep}{5pt}%
+\begin{tabular}{@{}lrr@{}}\toprule
+Static shaping & ABS & AIBS\\\midrule
+Published Table 7 \cite{bromuri2019}&101.40&75.00\\
+Released-code attempt &103.04&90.95\\
+Repaired implementation &100.33&115.30\\\bottomrule
+\end{tabular}}
+\end{table}
+\begin{table*}[!t]\centering\small
+\caption{Initial confirmation. Original return (mean $\pm$ SD).}\label{tab:study5}
+{\small\setlength{\tabcolsep}{9pt}%
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Method & U-detour & Four rooms & Slippery & MountainCar\\\midrule
+SARSA & $-16.93\pm 1.70$ & $-15.80\pm 1.71$ & $-22.86\pm 13.24$ & $-240.13\pm 216.30$ \\
+Raw-S & $-55.67\pm 73.44$ & $-47.23\pm 69.50$ & $-38.86\pm 46.90$ & $-272.10\pm 273.13$ \\
+Raw-D & $-43.73\pm 62.40$ & $-77.60\pm 88.04$ & $-42.48\pm 51.47$ & $-244.58\pm 187.63$ \\
+Return-S & $-23.23\pm 33.44$ & $-15.60\pm 1.19$ & $-21.16\pm 5.81$ & $-247.71\pm 227.42$ \\
+Return-Gate & $-17.00\pm 1.89$ & $-15.67\pm 1.21$ & $-20.32\pm 2.91$ & $-202.74\pm 166.86$ \\
+Return-D (all) & $-17.07\pm 1.93$ & $-22.10\pm 33.63$ & $-20.59\pm 2.99$ & $-209.75\pm 196.36$ \\
+MC (all) & $-17.13\pm 1.89$ & $-21.83\pm 33.67$ & $-21.26\pm 4.90$ & $-195.59\pm 134.86$ \\\bottomrule
+\end{tabular}}
+\end{table*}
+\begin{table*}[!t]\centering\small
+\caption{Fresh validation. Original return (mean $\pm$ SD) across 20 seeds per condition.}\label{tab:study6}
+{\small\setlength{\tabcolsep}{9pt}%
+\begin{tabular}{@{}lrrr@{}}\toprule
+Method & U-detour & Four rooms & Slippery rooms\\\midrule
+SARSA & $-17.00\pm 2.05$ & $-15.90\pm 1.21$ & $-22.49\pm 6.13$ \\
+Raw-S & $-46.45\pm 66.22$ & $-71.60\pm 86.25$ & $-27.27\pm 13.36$ \\
+Raw-D & $-63.85\pm 80.68$ & $-80.75\pm 89.80$ & $-44.07\pm 54.50$ \\
+State-S & $-16.90\pm 2.10$ & $-15.60\pm 0.94$ & $-20.58\pm 1.64$ \\
+Matched-S & $-16.80\pm 1.94$ & $-15.40\pm 0.82$ & $-20.68\pm 1.83$ \\
+Return-S & $-17.20\pm 2.33$ & $-25.05\pm 41.20$ & $-27.13\pm 30.40$ \\
+Return-Gate & $-17.10\pm 2.20$ & $-15.80\pm 1.20$ & $-27.45\pm 30.34$ \\
+MC (all) & $-17.10\pm 2.20$ & $-15.90\pm 1.21$ & $-27.29\pm 30.33$ \\
+Return-Gate (c=0.03) & $-17.20\pm 2.33$ & $-16.10\pm 1.65$ & $-29.36\pm 40.18$ \\
+Return-Gate (c=0.30) & $-17.50\pm 2.33$ & $-16.30\pm 1.75$ & $-21.79\pm 5.06$ \\\bottomrule
+\end{tabular}}
+\end{table*}
+For Table~\ref{tab:study4}, the public metric code reports the last step index. ABS of 100.33 corresponds to 101.33 physical steps. AIBS measures the zero-based episode of the earliest best record. Finding a better record later can increase it. These training statistics cannot establish superiority over the published final policy.
+
+\subsection{Matched-budget experiments}
+MountainCar uses historical Gym dynamics \cite{gymcode}, goal position at least 0.5, reward $-1$ per step, a 1,000-step horizon, unit discount and 60,000 interactions. The memory uses 30 by 30 bins. Final greedy evaluation starts from 20 evenly spaced positions in [$-0.6$, $-0.4$] at rest. Navigation uses discount 0.99, one fixed deterministic start or 20 slippery evaluations per seed. Tie breaking takes the first index. Ten action-specific tilings and a bias feature approximate Q. Trace decay is 0.9, exploration is 0.025 and step sizes are 0.01 for navigation and 0.05 for MountainCar.
+
+\subsection{Initial confirmation cohort}
+Seeds 30000--30007 selected the unclipped gate. Independent confirmation started at 31000 with 30 seeds per grid and 80 for MountainCar. Table~\ref{tab:study5} gives original capped return and between-seed standard deviation. The last two rows are supplementary full-history controls.
+
+\section{Fresh validation and reproducibility}\label{statistics}
+Seeds 40000--40019 cover ten configurations on three layouts. These 600 runs used 18 million interactions. The selected strength was 0.1. Table~\ref{tab:study6} reports undiscounted returns.
+
+\subsection{Paired contrasts}
+We used 20,000 seed bootstraps for 95\% intervals and 20,000 sign flips for two-sided paired tests. The six primary comparisons in Table~\ref{tab:study7} share one Holm correction. F, S and U denote four rooms, slippery rooms and U-detour. Differences subtract the raw control from Return-Gate before rounding.
+\begin{table}[tb]\centering\small
+\caption{Paired contrasts for Return-Gate versus raw controls.}\label{tab:study7}
+\resizebox{1\linewidth}{!}{%
+\begin{tabular}{@{}llrrr@{}}\toprule
+Task & Control & Gain & 95\% interval & Adjusted p\\\midrule
+F & Raw-S & +55.80 & [+19.10, +92.80] & 0.041 \\
+F & Raw-D & +64.95 & [+28.05, +102.05] & 0.023 \\
+S & Raw-S & $-$0.17 & [$-$16.70, +11.68] & 1.000 \\
+S & Raw-D & +16.62 & [$-$6.24, +45.67] & 0.510 \\
+U & Raw-S & +29.35 & [+2.40, +57.80] & 0.041 \\
+U & Raw-D & +46.75 & [+17.80, +83.35] & 0.041 \\\bottomrule
+\end{tabular}}
+\end{table}
+The 15 secondary comparisons and six alternative-strength tests form separate families. Neither alternate strength replaced the selected one. PointMaze used seeds 81000--81019 and unadjusted paired tests. Its normalized AUC divides trapezoidal area by the training budget. Evaluation episodes within a trained seed are repeated measures.
+
+\subsection{Reproducibility}
+Figure~\ref{paired} uses Medium tier-one seeds 61--68. See workspace 01--06 and the follow-up archive for friction, truncation (both \texttt{a1} folders) and corrected Push data.
+
+AI tools assisted coding, analysis and writing. No new training runs were used.
+
 \end{document}

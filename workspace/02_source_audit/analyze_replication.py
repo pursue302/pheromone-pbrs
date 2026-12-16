@@ -275,6 +275,6 @@ def main():
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--out',default='results');p.add_argument('--report',default=None);a=p.parse_args()
     DATA=HERE/a.out
-    REPORT=HERE/a.report if a.report else (HERE if a.out=='results' else DATA/'report')
+    REPORT=HERE/a.report if a.report else (DATA if a.out=='results' else DATA/'report')
     REPORT.mkdir(parents=True,exist_ok=True)
     main()

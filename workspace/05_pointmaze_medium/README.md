@@ -1,4 +1,4 @@
-# MuJoCo PointMaze Medium
+# 05 · MuJoCo PointMaze Medium
 
 This experiment tests whether adaptive memory mixing improves learning on
 continuous navigation dynamics. It uses the standard Medium layout from
@@ -36,11 +36,15 @@ the other baselines are secondary and descriptive. Intervals are paired
 bootstrap percentile intervals over training seeds. Reported randomization
 p-values are two-sided and unadjusted.
 
-Run from the repository root in the `finalproject` Conda environment:
+## Reproduction
+
+Use Python 3.11 or 3.12 from the repository root. The [requirements](requirements.txt)
+include the shared packages, Numba, Gymnasium-Robotics, MuJoCo 3.3.7 and Pillow.
+Use a separate environment for [experiment 07](../07_placement_v2/), which uses a different MuJoCo version.
 
 ```bash
-python -m pip install -r requirements.txt -r workspace/05_pointmaze_medium/requirements.txt
-python workspace/05_pointmaze_medium/experiment.py --out runs/pointmaze-medium --workers 12
+python -m pip install -r workspace/05_pointmaze_medium/requirements.txt
+python workspace/05_pointmaze_medium/experiment.py --out runs/pointmaze-medium --workers 4
 python workspace/05_pointmaze_medium/analyze.py runs/pointmaze-medium
 ```
 
@@ -80,8 +84,8 @@ across the layout.
 The [MuJoCo replay](../../paper/figures/return_gate_trained.gif) shows the frozen Return-Gate
 policy for seed 81000 after 100,000 training interactions. The start at (4, 4)
 reaches the goal in 128 steps. The start at (6, 1) times out at 250 steps.
-Recreate the GIF from the repository root with an EGL-capable MuJoCo setup.
+The optional GIF command below uses a Linux shell with EGL support. Training and analysis do not require rendering.
 
 ```bash
-MUJOCO_GL=egl python workspace/05_pointmaze_medium/demo.py --out /tmp/return_gate_trained.gif
+MUJOCO_GL=egl python workspace/05_pointmaze_medium/demo.py --out runs/return_gate_trained.gif
 ```

@@ -1,0 +1,2 @@
+# Optional figure regeneration only. Install the TeX engine separately.
+-r ../requirements.txt

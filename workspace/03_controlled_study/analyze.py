@@ -51,7 +51,7 @@ def ownrepair():
             tests.append(dict(a=a,b=b,**paired({r['seed']:r['final']['original_return'] for r in groups[a]},
                 {r['seed']:r['final']['original_return'] for r in groups[b]})))
     holm(tests)
-    plot_repair(groups, HERE/'repair_evidence.png')
+    plot_repair(groups, HERE/'results/repair_evidence.png')
     return dict(summary=summary,tests=tests)
 
 def phase(folder):
@@ -84,7 +84,8 @@ def phase(folder):
                     {r['seed']:r['final']['original_return'] for r in groups[k,b]})))
     holm(tests)
     show=['plain','raw_static','raw_dynamic','raw_mix','return_static','return_dynamic','return_mix','return_gate','return_gate_unbounded','mc_dynamic','velocity_shift','manhattan']
-    destination = folder
+    destination = HERE/'results'/folder.name
+    destination.mkdir(parents=True, exist_ok=True)
     plot_learning(groups, summary, proposal, show, destination/'learning_curves.png')
     secondary=[]
     for k in sorted(summary):
@@ -139,7 +140,7 @@ def main():
                     {r['seed']:r['final']['original_return'] for r in rr})))
             holm(supp);output['confirmation_joint']['strong_control_tests']=supp
             output['confirmation_joint']['supplementary_runs']=len(extra)
-    (HERE/'analysis.json').write_text(json.dumps(output,indent=2),encoding='utf8')
+    (HERE/'results/analysis.json').write_text(json.dumps(output,indent=2),encoding='utf8')
     print(json.dumps({k:{'runs':v.get('runs'),'prefixes_identical':v.get('prefixes_identical'),'summary':v['summary']} for k,v in output.items()},indent=2))
 
 if __name__=='__main__':main()

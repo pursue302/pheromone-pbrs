@@ -203,7 +203,7 @@ def figures(args):
 
 def report(args):
     from paper import build
-    build.report(fresh_output(args.out, label='report'), args.dry_run, run_logged)
+    build.report(fresh_output(args.out, label='report'), args.dry_run, run_logged, args.redraw)
 
 
 def analyze(args):
@@ -250,7 +250,10 @@ def main():
     p=sub.add_parser('verify',help='Verify package file hashes and frozen trial counts');p.add_argument('--fast',action='store_true');p.set_defaults(function=verify)
     for command,fn in [('smoke',smoke),('diagnostic',diagnostic),('figures',figures),('test',test),('report',report)]:
         p=sub.add_parser(command);p.add_argument('--out');p.set_defaults(function=fn)
-        if command=='report':p.add_argument('--dry-run',action='store_true')
+        if command == 'report':
+            p.add_argument('--dry-run', action='store_true')
+            p.add_argument('--redraw', action='store_true',
+                           help='Regenerate manuscript figures before compiling')
     p=sub.add_parser('train');p.add_argument('preset');p.add_argument('--out');p.add_argument('--seeds',type=int);p.add_argument('--start',type=int)
     p.add_argument('--workers',type=int,default=4);p.add_argument('--scenarios');p.add_argument('--quick',action='store_true');p.add_argument('--dry-run',action='store_true');p.set_defaults(function=train)
     p=sub.add_parser('analyze');p.add_argument('dataset',choices=['fresh','controlled','source','all']);p.add_argument('--out');p.add_argument('--input');p.set_defaults(function=analyze)

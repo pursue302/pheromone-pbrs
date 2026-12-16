@@ -3,7 +3,7 @@ from pathlib import Path
 import zipfile, hashlib, json
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent
 def main():
-    audit=json.loads((HERE/'AUDIT.json').read_text());assert audit['total_runs']==3660
+    audit=json.loads((HERE/'results/AUDIT.json').read_text());assert audit['total_runs']==3660
     paths=[p for p in HERE.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
     base=ROOT/'02_source_audit'
     paths += [base/x for x in ('run_replication.py','author_metrics.py','PROTOCOL.txt')]
@@ -26,5 +26,5 @@ def main():
     sha=hashlib.sha256(target.read_bytes()).hexdigest()
     info=dict(path=str(target),bytes=target.stat().st_size,files=len(paths),sha256=sha)
     target.with_suffix('.zip.sha256.txt').write_text(sha+'  '+target.name+'\n',encoding='ascii')
-    (HERE/'PACKAGE.json').write_text(json.dumps(info,indent=2),encoding='utf8');print(json.dumps(info,indent=2))
+    (HERE/'provenance/PACKAGE.json').write_text(json.dumps(info,indent=2),encoding='utf8');print(json.dumps(info,indent=2))
 if __name__=='__main__':main()
